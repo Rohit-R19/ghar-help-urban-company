@@ -7,8 +7,8 @@ Ghar helper is a prototype home helper you chat with like a contact on a messagi
 It was built as the MVP for a product case study on raising 90-day repeat bookings: after a good job, the app isn't in mind when the next need comes up, and booking feels like effort. Ghar helper keeps the app in sight and makes the next booking one tap away.
 
 **Live links** (replace once GitHub Pages is on):
-- MVP, Ghar helper: `https://YOUR-GITHUB-USERNAME.github.io/REPO-NAME/`
-- AI Discovery engine: `https://YOUR-GITHUB-USERNAME.github.io/REPO-NAME/engine/`
+- MVP, Ghar helper: https://rohit-r19.github.io/ghar-help-urban-company/
+- AI Discovery engine: https://rohit-r19.github.io/ghar-help-urban-company/engine/
 
 ![Ghar helper chat showing a home list with Book buttons](docs/screenshot.png)
 
@@ -18,6 +18,8 @@ It was built as the MVP for a product case study on raising 90-day repeat bookin
 
 ## What you can try
 
+On a laptop, the left side of the page is a guide with a 9-step, 2-minute test: each step has the exact message, a **Try it** button that sends it into the chat, and what to look for. On a phone, the guide sits below the chat.
+
 | Type this | What happens |
 |---|---|
 | `Bathroom tap leaking, buy detergent, sofa cleaning before guests` | Three items added and sorted, with Book buttons for the professional jobs |
@@ -26,8 +28,9 @@ It was built as the MVP for a product case study on raising 90-day repeat bookin
 | `show my list` or tap the 📌 bar | The whole list, live and tickable |
 | `AC serviced last month` | Saved; it comes back on the list when the next service is due |
 | `what do you remember` | Past jobs and when they're next due |
+| `Explain Bernoulli's principle` | A polite refusal: it only helps with home tasks |
 
-The menu (⋮) has **How this works**, **AI settings**, **Copy test log** (for user testing) and **Start a fresh home**.
+The menu (⋮) has **What to try**, **How this works**, **AI settings**, **Copy test log** (for user testing) and **Start a fresh home**.
 
 ## How it works
 
@@ -38,6 +41,7 @@ The menu (⋮) has **How this works**, **AI settings**, **Copy test log** (for u
   - `mark_done`: strike an item off
   - `save_job_done`: remember when a recurring job was done
   - `find_service`: look up the service card for a kind of job
+- **Stays on task.** It only notes home tasks, keeps the list and helps decide what to book and when. Obvious off-topic messages (general knowledge, homework, jokes, weather, sport) are refused by a check in `app.js` before any AI call; Gemini's instructions refuse anything else that isn't a home task. Replies match the language of the latest message.
 - **No backend database.** The list, memory and test log are stored in the visitor's own browser (`localStorage`). Nothing is shared between visitors.
 - **Service details** come from a small built-in catalogue in `app.js` (the `S` object), written from Urban Company's public service names. No prices, no scraping.
 
