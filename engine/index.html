@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Repeat booking discovery engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap">
+<style>
+/* VOICE: analyst's instrument, plain and exact
+   IDEA: a calibrated gauge: raw public noise versus the corrected reading
+   PICTURE: paired bars per theme, grey raw against orange corrected
+   COLOUR and TYPE: aluminium, black, one orange pointer; Geist
+   LAYOUT: finding first, gauge, ranking, then tools to add evidence and validate */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#ececee);--mut:light-dark(#5b5f66,#9a9ea6);--card:light-dark(#f7f7f8,#1c1d21);--line:light-dark(#c7c9cd,#2e3036);--acc:#ff4f00;--raw:light-dark(#9da1a8,#5d6169)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;margin:0 0 14px;font-weight:700;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.1;margin:0 0 10px;text-wrap:balance}
+p{max-width:70ch;margin:0 0 12px}.mut{color:var(--mut)}small,.sm{font-size:13px}
+a{color:inherit;text-underline-offset:3px}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 16px;border:1px solid var(--ink);background:transparent;border-radius:6px;cursor:pointer}
+button.go{background:var(--ink);color:var(--bg)}button:disabled{opacity:.45;cursor:default}
+select,input,textarea{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-height:44px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.nav{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:14px;padding:12px max(5vw,16px);border-bottom:1px solid var(--line)}
+.nav a{text-decoration:none;color:var(--mut)}.nav a:hover{color:var(--ink)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:start}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}
+.kpi b{display:block;font-size:clamp(28px,3.4vw,40px);line-height:1;font-weight:700}.kpi span{font-size:13px;color:var(--mut)}
+.gauge{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.flip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.flip div{border-top:3px solid var(--raw);padding-top:8px}.flip div+div{border-color:var(--acc)}
+.flip b{font-size:clamp(30px,4vw,44px);line-height:1;display:block}
+.row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 12px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.row .lab{font-size:14px;line-height:1.25}.bars{display:grid;gap:3px}
+.bar{height:11px;border-radius:2px;background:var(--raw)}.bar.c{background:var(--acc)}
+.bl{display:flex;align-items:center;gap:8px;font-size:13px;white-space:nowrap}.bl .bar{flex:none}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin:4px 0 8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:6px;background:var(--raw)}.legend i.c{background:var(--acc)}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.row{grid-template-columns:minmax(0,1fr)}}
+</style>
+<nav class="nav scroll" aria-label="Sections"><a href="#finding">Finding</a><a href="#rank">Opportunity ranking</a><a href="#add">Add evidence</a><a href="#survey">Survey</a><a href="#golden">Golden set</a><a href="#corpus">Corpus</a><a href="#method">Method</a></nav>
+<header class="band" id="finding"><div class="wrap hero">
+ <div>
+  <p class="sm mut">Discovery engine · Urban Company, 90-day repeat booking</p>
+  <h1>Most customers who don't book again had nothing go wrong</h1>
+  <p>Public posts are dominated by bad jobs. Reweighted to Urban Company's own rating mix, a failed booking explains only a small slice of customers, and most happy reviews give no reason at all, because they are written before the next need arises. The rest of the gap sits in what happens after a fine job: the next need goes untracked, loyalty attaches to one professional, or the app is remembered for one category only.</p>
+  <div class="kpis" id="kpis"></div>
+ </div>
+ <div class="gauge">
+  <div class="flip" id="flip"></div>
+  <div class="legend"><span><i></i>Raw share of public posts</span><span><i class="c"></i>Bias-corrected share</span></div>
+  <div id="bias"></div>
+  <p class="sm mut" style="margin-top:10px">Corrected share reweights each post so the mix of positive, neutral and negative matches Urban Company's public star ratings. Directional only: see the caveats in Method.</p>
+ </div>
+</div></header>
+
+<style>
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;font-weight:500;color:var(--mut)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{display:inline-block;font-size:12px;line-height:1;padding:5px 7px;border:1px solid var(--line);border-radius:20px;margin:2px 4px 2px 0;white-space:nowrap}
+.chip.a{border-color:var(--acc)}.pend{font-size:13px;color:var(--mut);font-style:italic}
+.ix{display:flex;align-items:center;gap:8px;justify-content:flex-end}.ix .bar{background:var(--acc);height:9px}
+.fam{font-size:12px;color:var(--mut)}
+</style>
+<section class="band" id="rank" style="background:var(--card)"><div class="wrap">
+ <h2 id="rankH">Opportunity ranking</h2>
+ <p>Opportunity index = reach × how far the customer side can act on it × how likely a fix yields a completed booking inside 90 days × an evidence multiplier for corroborating sources. Bad-experience themes rank low because their fixes sit with professional management, which is out of bounds.</p>
+ <div class="scroll"><table class="stack" id="rankT"></table></div>
+ <p class="sm mut" style="margin-top:10px" id="rankNote"></p>
+ <h3 style="margin:28px 0 8px;font-size:18px">Where each theme shows up, by service category (public posts, raw counts)</h3>
+ <div class="scroll"><table id="matrix"></table></div>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,3vw,40px)}
+textarea{width:100%;min-height:170px;resize:vertical}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.status{font-size:14px;color:var(--mut);min-height:1.5em}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="add"><div class="wrap">
+ <h2>Paste Reddit threads, Play Store reviews or comments to grow the corpus</h2>
+ <div class="two">
+  <div>
+   <p>One post per paragraph, separated by a blank line. Add the city or link on the same paragraph if you have it. The engine codes each post on the same codebook as the corpus, adds it, and re-ranks everything above.</p>
+   <p class="sm mut" id="aiState">Checking whether AI coding is available in this view…</p>
+  </div>
+  <div>
+   <label for="paste" class="sm">Posts to code</label>
+   <textarea id="paste" placeholder="Called UC once for deep cleaning when we moved in. Since then our society plumber does everything, honestly forgot UC does plumbing too. (r/pune)"></textarea>
+   <div class="acts"><button class="go" id="codeBtn">Code and add</button><button id="clearAdded">Remove added posts</button></div>
+   <div class="status" id="codeStatus" role="status"></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="survey" style="background:var(--card)"><div class="wrap">
+ <h2>The survey speaks for customers who never post</h2>
+ <div class="two">
+  <div>
+   <p>Customers who simply never came back leave no public trace. Your Google Form reaches them. In Google Sheets, select all response rows including the header and paste here (or paste a downloaded CSV). Nothing leaves this page.</p>
+   <label for="csv" class="sm">Form responses</label>
+   <textarea id="csv" placeholder="Timestamp,First name or nickname,Which city do you live in?,..."></textarea>
+   <div class="acts"><button class="go" id="csvBtn">Analyse responses</button><button id="csvAI" disabled>Code free-text answers with AI</button></div>
+   <div class="status" id="csvStatus" role="status"></div>
+  </div>
+  <div id="surveyOut"><p class="mut">No responses loaded yet. Once loaded: reasons for not rebooking mapped to themes, where the next need went, and rebook rate by first category, acquisition channel, household and city.</p></div>
+ </div>
+</div></section>
+
+<style>
+.gs{display:grid;gap:12px}.gi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+.gi p{margin:0 0 10px}.gsel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.gsel label{font-size:13px;color:var(--mut);display:grid;gap:4px}
+.agree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.agree div{border-top:3px solid var(--acc);padding-top:6px}.agree b{font-size:30px;line-height:1;display:block}
+@media(max-width:700px){.gsel,.agree{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+</style>
+<section class="band" id="golden"><div class="wrap">
+ <h2>Label 20 posts by hand to measure how often the engine agrees with you</h2>
+ <p>Label each post yourself before you reveal anything. The engine's codes stay hidden until you press Compare. Your labels stay in this browser only; use Copy summary to move them into the evidence log.</p>
+ <div class="acts"><button class="go" id="cmpBtn">Compare with engine</button><button id="gsAI" disabled>Also run live AI coder on these 20</button><button id="copyBtn">Copy evidence summary</button><button id="gsReset">Clear my labels</button></div>
+ <div class="status" id="gsStatus" role="status"></div>
+ <div id="gsResult"></div>
+ <div class="gs" id="gsList"></div>
+</div></section>
+
+<style>.filters{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px}.filters>*{flex:1 1 160px}</style>
+<section class="band" id="corpus" style="background:var(--card)"><div class="wrap">
+ <h2 id="corpusH">Coded corpus</h2>
+ <div class="filters"><select id="fSrc" aria-label="Source"></select><select id="fFam" aria-label="Family"></select><select id="fCat" aria-label="Category"></select><input id="fQ" type="search" placeholder="Search text" aria-label="Search text"></div>
+ <div class="scroll"><table class="stack" id="corpT"></table></div>
+ <h3 style="margin:28px 0 8px;font-size:18px">Secondary evidence used to corroborate themes</h3>
+ <div class="scroll"><table class="stack" id="secT"></table></div>
+</div></section>
+
+<style>.steps{counter-reset:s;display:grid;gap:10px;padding:0;list-style:none}.steps li{counter-increment:s;padding-left:2.4em;position:relative;max-width:78ch}.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:1.7em;height:1.7em;border-radius:50%;background:var(--ink);color:var(--bg);font-size:13px;display:grid;place-items:center}</style>
+<section class="band" id="method"><div class="wrap">
+ <h2>How the engine works, and where it can mislead</h2>
+ <ol class="steps">
+  <li><b>Collect.</b> Public, logged-out sources only: Urban Company's public city and category review pages, Trustpilot, consumercomplaints.in, Voxya, Urban Company shareholder letters and earnings-call transcripts on NSE, broker research, and home maintenance guides. No logged-in Urban Company page or app was touched.</li>
+  <li><b>Code.</b> Each customer post is coded on seven fields with a fixed codebook: category, city, valence, whether this booking went wrong, stated intent to return, where the next need goes, and one primary theme. Claude coded the seed corpus and the golden-set figures in the evidence log come from that coder. On this hosted copy the live coder is Google Gemini with the same codebook, so running the golden set here compares a second model against the same human labels.</li>
+  <li><b>Correct for complaint bias.</b> Posts are reweighted so positive, neutral and negative match the public star mix on Urban Company's own pages (about 95% four or five stars, 1.3% three, 3.7% one or two). Themes are split into "went wrong" and "nothing went wrong" families and reported separately.</li>
+  <li><b>Fill the silent gap.</b> Non-returners who never post are reached through the Google Form. Its export is pasted into the Survey section and mapped onto the same themes.</li>
+  <li><b>Corroborate.</b> Filings, broker research and guides are tagged to themes. Each corroborating source raises the evidence multiplier by 0.15, up to three.</li>
+  <li><b>Rank.</b> Reach × customer-side control × 90-day fit × evidence. Control and fit scores are set in the codebook below with a reason for each, so they can be challenged.</li>
+  <li><b>Validate.</b> A golden set of 20 posts is labelled by hand; agreement is reported per field with every disagreement listed.</li>
+ </ol>
+ <h3 style="margin:28px 0 8px;font-size:18px">Validation so far</h3>
+ <p><b>Blind run, 11 December 2026:</b> 20 posts labelled by hand before seeing the engine's codes. Agreement: theme 50%, went wrong 95%, next route 70%, all three 35%.</p>
+ <p><b>Codebook version 2, after that run:</b> (1) removed an instruction that told the coder to prefer "nothing went wrong" themes even in complaints, which tilted it toward our own hypothesis; a failed booking is now coded as the failure. (2) "Same professional" now means outside the app only; asking Urban Company for the same person counts as booking Urban Company again. (3) Code only what the post states. The Compare button now scores version 2 against the same 20 posts, so its numbers flatter the engine; only a fresh blind set gives a clean rerun.</p>
+ <h3 style="margin:28px 0 8px;font-size:18px">Codebook: themes</h3>
+ <div class="scroll"><table class="stack" id="cbT"></table></div>
+ <h3 style="margin:28px 0 8px;font-size:18px">Caveats</h3>
+ <p>Reviews are written at the end of a visit, weeks before the next need arises, so review text can describe the job but almost never the later decision not to return. That is the structural reason the survey and interviews carry the "nothing went wrong" themes. The first seed batch kept only positive posts that gave a reason; the second batch adds every review as it appears on the page, including plain "good service" ones coded as no reason stated, which pulls the corrected shares toward their true size. Read them as direction, not exact size. Star ratings themselves skew happy, so the "went wrong" share is a floor. Reddit, YouTube comments and Play Store reviews could not be reached by the search tools used to seed this build: paste them in above. Repeat-rate figures by category are not public; the survey is the only source here for who rebooked.</p>
+ <p class="sm mut">Seed corpus gathered 10 December 2026 in two batches (70 posts, then 60 sampled as they appear on review pages). Sample figures from public filings are labelled with their source in the secondary table.</p>
+</div></section>
+
+<script src="../config.js"></script>
+<script src="../ai.js"></script>
+<script>
+{
+const TH={
+quality:{l:'Job quality miss',f:'A',c:.2,x:.6,d:'The job itself fell short: incomplete, careless or wrong fix.',r:'Fix sits with professional training and management, which is out of bounds.'},
+reliability:{l:'No-show, late or cancelled',f:'A',c:.2,x:.6,d:'No-show, late arrival, last-minute cancellation or reschedule.',r:'Supply and partner rules drive it; the customer side can only set expectations.'},
+charges:{l:'Distrust of add-on charges',f:'A',c:.45,x:.6,d:'Suspicion of add-on charges, parts prices or upsell during the visit.',r:'Pricing is fixed, but a customer can know fair scope and what to ask before agreeing.'},
+support:{l:'Support and resolution',f:'A',c:.25,x:.5,d:'Complaint, refund or warranty handling after the visit.',r:'Mostly an operations fix, and refunded bookings do not count in the metric.'},
+episodic:{l:'One-off trigger, no next need',f:'B',c:.4,x:.4,d:'The booking answered a one-off trigger (move-in, guests, festival) and no next need is in view.',r:'Real low frequency cannot be invented; product can only surface needs that exist.'},
+untracked:{l:'Next due date not tracked',f:'B',c:.9,x:.9,d:'A recurring need exists (AC, pest, tank, purifier, deep clean) but nobody tracks when it is due, so it becomes a breakdown or is forgotten. Also covers the positive case: a professional or plan tells the customer what is due next.',r:'Wholly customer side: knowing what is due and when.'},
+person:{l:'Loyalty sits with the professional',f:'B',c:.5,x:.7,d:'Satisfaction attaches to one professional; next time they want that person, on or off the app.',r:'Cannot change how professionals are managed; can help the customer keep and reuse what worked.'},
+smalljob:{l:'Small jobs go to the nearest hand',f:'B',c:.35,x:.8,d:'Small fixes go to whoever is nearest: building staff, a local hand, house help.',r:'Speed and cost of the nearest hand are hard to beat for tiny jobs; partly out of bounds.'},
+blindspot:{l:'Remembered for one category',f:'B',c:.8,x:.85,d:'The customer links the app to the one category they used and does not think of it for other needs.',r:'Customer side: knowing what else is covered at the moment a need arises.'},
+trust:{l:'Trust edge over local options',f:'C',c:.6,x:.6,d:'Verified, honest, explained work that local options do not offer.',r:'A return driver to amplify at the next need.'},
+delegated:{l:'Someone else decides',f:'B',c:.3,x:.5,d:'Another household member decides who to call.',r:'Reachable only by reaching the decider.'},
+none:{l:'No reason stated',f:'N',c:0,x:0,d:'A rating with praise or a complaint but no mechanism, such as "good service".',r:'Not an opportunity; kept so the corrected shares are not inflated by posts chosen for having a reason.'}};
+const FAM={A:'Something went wrong',B:'Nothing went wrong',C:'Reason to return',N:'No reason stated'};
+const CAT={cleaning:'Cleaning',ac:'AC and appliances',plumbing:'Plumbing',electrical:'Electrical',carpentry:'Carpentry',pest:'Pest control',salon:'Salon and spa',purifier:'Water purifier',instahelp:'InstaHelp',other:'Other or general'};
+const ROUTE={uc:'Urban Company again',same_pro:'Same professional, outside the app',local:'Local provider',building:'Building or society staff',brand:'Brand service centre',friend:'Friend or neighbour referral',diy:'Do it themselves',unknown:'Not stated'};
+const SRC={uc:'Urban Company public review pages',tp:'Trustpilot',cc:'Complaint forums (consumercomplaints.in, Voxya, IndiaCustomerCare)',paste:'Pasted posts',survey:'Survey free text'};
+const U='https://www.urbancompany.com/',T='https://',
+AN='https://bsmedia.business-standard.com/_media/bs/data/market-reports/equity-brokertips/2026-02/17721943850.94815000.pdf',
+L27='https://nsearchives.nseindia.com/corporate/URBANCO_16102026160706_Urban_Company_Shareholders_Letter_Q2_FY27.pdf',
+C27='https://nsearchives.nseindia.com/corporate/URBANCO_17102026193006_Urban_Company_Transcript_16102026.pdf',
+C26='https://uc-investor-reports.s3.amazonaws.com/Urban_Company_Earnings_Call_Transcript_Q4_FY26.pdf';
+// id|src|url|city|cat|text|valence|wrong|return|route|theme
+const RAW=`u1|uc|${U}ar/delhi-ncr-plumbers-vishwakarma-colony-sector-9-gurgaon|Gurugram|plumbing|Plumber visit failed: "I called another plumber and got the issue fixed."|neg|1|unclear|local|quality
+u2|uc|${U}ar/hyderabad-plumbers-b-n-reddy-nagar-cherlapalli-secunderabad|Hyderabad|plumbing|Felt a local plumber would have done better and charged less; calls it an overall loss.|neg|1|wont|local|charges
+u3|uc|${U}ar/delhi-ncr-plumbers-garhi-harsaru-gurgaon|Gurugram|plumbing|Booked a consultation for a choked shower; plumber tried to add a separate repair charge.|neg|1|unclear|unknown|charges
+u4|uc|${U}delhi-ncr-plumbers-gurgaon|Gurugram|plumbing|Unprofessional plumber; says they will never book through the app again.|neg|1|wont|unknown|quality
+u5|uc|${U}delhi-ncr-plumbers-sector-15-gurgaon|Gurugram|plumbing|Plumber declined the booked task and pushed a different job.|neg|1|unclear|unknown|quality
+u6|uc|${U}bangalore-plumbers-rr-layout-padmanabhanagar|Bengaluru|plumbing|Plumber kept saying buy new fittings instead of fixing with parts from a local shop.|neg|1|unclear|unknown|charges
+u7|uc|${U}bangalore-plumbers-thanisandra|Bengaluru|plumbing|Very fair deal; after moving to Bangalore they had been "repeatedly scammed by a local plumber."|pos|0|will|uc|trust
+u8|uc|${U}bangalore-plumbers-thanisandra|Bengaluru|plumbing|Diagnosis right, but a quoted part cost of about ₹2,500 for a non-branded part felt far too high.|neg|1|unclear|unknown|charges
+u9|uc|${U}delhi-ncr-plumbers-dlf-farms-new-delhi|Delhi|plumbing|Leak still not fixed; asks for a different plumber.|neg|1|unclear|uc|quality
+u10|uc|${U}ar/bangalore-plumbers-2nd-stage-rajaji-nagar|Bengaluru|plumbing|"Same plumber can be contacted from next time."|pos|0|will|uc|person
+u11|uc|${U}ar/bangalore-plumbers-chikkabanavara|Bengaluru|plumbing|UC plumber could not resolve it and suggested the apartment maintenance plumber for quick fixes.|neg|1|unclear|building|quality
+u12|uc|${U}bangalore-plumbers-hal-airport-area-hal|Bengaluru|plumbing|No original receipt; customer felt the plumber lied about the replaced part.|neg|1|unclear|unknown|charges
+u13|uc|${U}lucknow-professional-home-cleaning|Lucknow|cleaning|Three stars: "Not worth it." Says a local maid could do this basic clean for under ₹500.|neu|1|wont|local|smalljob
+u14|uc|${U}mumbai-professional-home-cleaning-hmpl-surya-nagar-vikhroli-west|Mumbai|cleaning|Regular customer; the latest cleaning fell well short of the brand promise.|neg|1|unclear|uc|quality
+u15|uc|${U}ahmedabad-professional-home-cleaning-khadia|Ahmedabad|cleaning|Paid ₹4,500 for full-house cleaning and calls the result a disaster.|neg|1|unclear|unknown|quality
+u16|uc|${U}bangalore-professional-home-cleaning-3rd-block-rajaji-nagar|Bengaluru|cleaning|Paid about ₹4,900; promised machine scrubbing never happened; offered a 40% refund or a redo.|neg|1|unclear|unknown|quality
+u17|uc|${U}hyderabad-professional-home-cleaning-osmania-university-amberpet|Hyderabad|cleaning|Books UC cleaning regularly; this visit was slow and half-hearted.|neg|1|unclear|uc|quality
+u18|uc|${U}bangalore-professional-home-cleaning-hongasandra|Bengaluru|cleaning|Senior citizen took a plan of two deep cleans a year and says it is well worth it.|pos|0|will|uc|untracked
+u19|uc|${U}bangalore-professional-home-cleaning-hongasandra|Bengaluru|cleaning|Clean work, experienced staff: "Will use the service again."|pos|0|will|uc|trust
+u20|uc|${U}bangalore-professional-home-cleaning-john-nagar-koramangala|Bengaluru|cleaning|Recommends the same three-person team for all future bookings; worth every penny.|pos|0|will|uc|person
+u21|uc|${U}delhi-ncr-professional-home-cleaning|Delhi|cleaning|2BHK deep clean was excellent; polite partner, thorough job.|pos|0|unclear|unknown|quality
+u22|uc|${U}delhi-ncr-professional-home-cleaning-sector-13-gurgaon|Gurugram|cleaning|Calls it a real full deep clean: "Really worth it."|pos|0|unclear|unknown|quality
+u23|uc|${U}bangalore-electricians-kereguddadahalli-chikkabanavara|Bengaluru|electrical|Bad experience this time; had skipped the local electrician thinking UC would be better.|neg|1|wont|local|quality
+u24|uc|${U}mumbai-electricians-vijaykar-wadi-malad-west|Mumbai|electrical|Regrets booking via the app; could have waited for a local electrician.|neg|1|wont|local|quality
+u25|uc|${U}mumbai-electricians-budha-nagar-govandi-east|Navi Mumbai|electrical|Charged ₹400 for a ₹200 job and ₹200 for a ₹50 capacitor; never using the app again.|neg|1|wont|unknown|charges
+u26|uc|${U}delhi-ncr-electricians-sector-98-noida|Noida|electrical|Electrician could have inflated a small task but did not; customer praises the honesty.|pos|0|unclear|uc|trust
+u27|uc|${U}delhi-ncr-electricians-sector-98-noida|Noida|electrical|A second UC electrician found the "faulty" tube light was fine.|neg|1|unclear|uc|charges
+u28|uc|${U}bangalore-electricians-kereguddadahalli-chikkabanavara|Bengaluru|electrical|Wants this electrician as the preferred professional for any future UC job.|pos|0|will|uc|person
+u29|uc|${U}delhi-ncr-electricians-sector-10-gurgaon|Gurugram|electrical|"Will definitely book him again for any electrical work."|pos|0|will|uc|person
+u30|uc|${U}mumbai-electricians-parekh-nagar-malad-east|Mumbai|electrical|Electrician arrived late and rushed the job.|neg|1|unclear|unknown|reliability
+u31|uc|${U}hyderabad-electricians-narayanguda|Hyderabad|electrical|Three stars: job left unfinished because the slot allotted was too short.|neu|1|unclear|unknown|quality
+u32|uc|${U}electrician-density-near-me||electrical|Extra charges were not disclosed before the job started.|neg|1|unclear|unknown|charges
+u33|uc|${U}electrician-density-near-me||electrical|Electrician lacked knowledge of inverters.|neg|1|unclear|unknown|quality
+u35|uc|${U}hyderabad-ac-service-repair-sri-ram-nagar-colony-puppalguda|Hyderabad|ac|Asks UC to send this same AC technician next time.|pos|0|will|uc|person
+u36|uc|${U}kolkata-ac-service-repair-ultadanga|Kolkata|ac|AC technician was well behaved and gave suggestions for future servicing.|pos|0|unclear|uc|untracked
+u37|uc|${U}hyderabad-ac-service-repair-narsingi|Hyderabad|ac|Felt they paid for photos, not a service; will get it done with the AC brand directly.|neg|1|wont|brand|quality
+u38|uc|${U.slice(0,-1).replace('www.','')}/kolkata-ac-service-repair-narkeldanga|Kolkata|ac|New AC; technician claimed gas was low and wanted an extra charge.|neg|1|unclear|unknown|charges
+u39|uc|${U.replace('www.','')}hyderabad-ac-service-repair|Hyderabad|ac|Three-star repeat customer: foam cleaner weaker than at the previous AC service.|neu|0|unclear|uc|quality
+u40|uc|${U}near-me/ac-service-near-me||ac|Technician declared a coil leak unrepairable, washed the unit and closed the job.|neg|1|unclear|unknown|quality
+u41|uc|${U}ac-service-near-me||ac|Technician gave an inflated ₹4,500 to ₹5,000 PCB estimate without a proper check.|neg|1|unclear|unknown|charges
+u42|uc|${U}ar/near-me/daikin-ac-service-near-me||ac|Technician checked the AC with an amp meter for seconds and declared it fine.|neg|1|unclear|unknown|quality
+u43|uc|${U}ar/chennai-ac-installation|Chennai|ac|Technician explained every step of the AC service clearly and carefully.|pos|0|unclear|unknown|trust
+u44|uc|${U.replace('www.','')}mumbai-refrigerator-repair-tadwadi-mazgaon|Mumbai|ac|Fridge repair, "my first and last booking"; tells others to call a local electrician.|neg|1|wont|local|charges
+t1|tp|${T}ie.trustpilot.com/review/urbanclap.com||instahelp|InstaHelp: says prices quietly rise after every two services.|neg|1|unclear|unknown|charges
+t2|tp|${T}ie.trustpilot.com/review/urbanclap.com||cleaning|Deep clean: the assigned professional refused; only option offered was to reschedule.|neg|1|unclear|uc|reliability
+t3|tp|${T}nl.trustpilot.com/review/urbanclap.com||other|Will not use the app again: "You have lost my trust as a customer."|neg|1|wont|unknown|quality
+t4|tp|${T}ie.trustpilot.com/review/urbanclap.com||other|No-show: slot at 5:45 PM, nobody by 9:30 PM; will never use it again.|neg|1|wont|unknown|reliability
+t5|tp|${T}nl-be.trustpilot.com/review/www.urbancompany.com||purifier|Two-year water purifier subscriber; warranty service experience destroyed trust.|neg|1|wont|unknown|support
+t6|tp|${T}nl-be.trustpilot.com/review/www.urbancompany.com||other|Complains of policy changes: "When we book, we book a certain professional."|neg|1|unclear|uc|person
+t7|tp|${T}ca.trustpilot.com/review/www.urbancompany.com||other|Professional cancelled, yet ₹200 was charged; only chat support available.|neg|1|wont|unknown|support
+t8|tp|${T}br.trustpilot.com/review/www.urbancompany.com||cleaning|Paid about ₹800 for a clean that was not a deep clean, second time running, with elderly parents at home.|neg|1|wont|unknown|quality
+t9|tp|${T}it.trustpilot.com/review/www.urbancompany.com||cleaning|Support keeps promising next time will be better; plans to switch to another provider or local cleaner.|neg|1|wont|local|quality
+t10|tp|${T}pl.trustpilot.com/review/www.urbancompany.com||ac|Says AC service was blocked unless they paid for a gas refill.|neg|1|unclear|unknown|charges
+t11|tp|${T}ca.trustpilot.com/review/www.urbancompany.com||cleaning|Deep clean of a 2BHK locked for four months skipped mopping the floor.|neg|1|unclear|unknown|quality
+t12|tp|${T}ca.trustpilot.com/review/www.urbancompany.com||cleaning|Cleaning cancelled half an hour before the slot, citing rain.|neg|1|unclear|unknown|reliability
+t13|tp|${T}it.trustpilot.com/review/www.urbancompany.com||ac|Repeat AC customer: this year's technician said last year's gas refill was never needed.|neg|1|unclear|uc|charges
+t14|tp|${T}ie.trustpilot.com/review/urbanclap.com||pest|Pest control silently cancelled; ₹300 of ₹1,500 prepaid was kept.|neg|1|unclear|unknown|reliability
+t15|tp|${T}it.trustpilot.com/review/www.urbancompany.com||carpentry|Carpenter services: rude, unskilled professionals and no support; does not recommend.|neg|1|wont|unknown|quality
+t16|tp|${T}ca.trustpilot.com/review/www.urbancompany.com||cleaning|Customer abroad cleaning an empty house; before and after photos vanished after payment.|neg|1|unclear|unknown|support
+t17|tp|${T}nl-be.trustpilot.com/review/www.urbancompany.com||ac|Says gas was removed from the outdoor unit during split AC servicing.|neg|1|unclear|unknown|quality
+c1|cc|${T}www.consumercomplaints.in/urban-company-fraud-by-urban-company-ac-parts-stolen-damaged-c3526804|Chennai|ac|Renter using UC since 2023 for most repairs and cleaning; booked AC service before summer and was let down.|neg|1|unclear|uc|quality
+c2|cc|${T}www.consumercomplaints.in/urban-company-my-new-under-warranty-ac-was-damaged-by-urban-company-technician-not-left-it-in-running-conditions-c3528860||ac|AC brand warranty lapsed after UC servicing; demands a new AC.|neg|1|wont|brand|quality
+c3|cc|${T}voxya.com/consumer-complaints/ac-service-technician-broke-my-ac/266530||ac|Water leaked after AC service; warranty revisit by the same technician made it worse.|neg|1|unclear|unknown|quality
+c4|cc|${T}voxya.com/consumer-complaints/split-ac-installation/262750|Bengaluru|ac|UC technician offered to do the gas filling offline, outside the app.|neg|1|unclear|same_pro|person
+c5|cc|${T}www.indiacustomercare.com/urban-company-customer-care-no||cleaning|Booked cleaners through a contact from a friend; the crew said there was no need to book on the app.|neg|1|unclear|friend|person
+c6|cc|${T}www.consumercomplaints.in/urban-company-wrong-assessment-of-ac-and-misleading-customer-c3544659|Delhi|ac|Paid ₹458 in advance for AC repair; technician misdiagnosed the fault (complaint in Hindi).|neg|1|unclear|unknown|charges
+c7|cc|${T}www.consumercomplaints.in/urban-company-refund-rs-200-recovered-as-cancellation-charge-c3545490||cleaning|Bathroom cleaning cancelled; ₹200 cancellation charge taken from the refund.|neg|1|unclear|unknown|reliability
+c8|cc|${T}voxya.com/consumer-complaints/services-not-delivered/258452||electrical|TV installation: the assigned electrician stopped responding; no refund option.|neg|1|unclear|unknown|reliability
+c9|cc|${T}voxya.com/consumer-complaints/service-rescheduled-without-notification/263014||cleaning|Kitchen deep cleaning rescheduled without notice.|neg|1|unclear|unknown|reliability
+c10|cc|${T}voxya.com/consumer-complaints/instahelp-was-cery-late/260117||instahelp|InstaHelp arrived late; the AI chatbot kept asking them to wait.|neg|1|unclear|unknown|reliability
+v1|uc|https://www.urbancompany.com/bangalore-pest-control-kaggadasapura|Bengaluru|pest|"He was very cooperative and respectful."|pos|0|unclear|unknown|none
+v2|uc|https://www.urbancompany.com/bangalore-pest-control-kaggadasapura|Bengaluru|pest|Pest professional explained the treatment protocol and the follow-up routine.|pos|0|unclear|uc|untracked
+v3|uc|https://www.urbancompany.com/bangalore-pest-control-kaggadasapura|Bengaluru|pest|"Good work done."|pos|0|unclear|unknown|none
+v4|uc|https://www.urbancompany.com/bangalore-pest-control-kaggadasapura|Bengaluru|pest|Names the professional; knowledgeable, "worth it" service.|pos|0|unclear|unknown|none
+v5|uc|https://www.urbancompany.com/bangalore-pest-control-kaggadasapura|Bengaluru|pest|"Great experience, very professional."|pos|0|unclear|unknown|none
+v6|uc|https://www.urbancompany.com/bangalore-pest-control-kaggadasapura|Bengaluru|pest|"Very effective work done by the person."|pos|0|unclear|unknown|none
+v7|uc|https://www.urbancompany.com/bangalore-pest-control-kaggadasapura|Bengaluru|pest|"He is very good." (4.5 stars)|pos|0|unclear|unknown|none
+v8|uc|https://www.urbancompany.com/bangalore-pest-control-kaggadasapura|Bengaluru|pest|Professional did not turn up and no other slot was free that day; a cancellation fee was later waived.|neg|1|unclear|unknown|reliability
+v9|uc|https://www.urbancompany.com/bangalore-pest-control-kaggadasapura|Bengaluru|pest|"Excellent job and time management."|pos|0|unclear|unknown|none
+v10|uc|https://www.urbancompany.com/bangalore-pest-control-banswadi|Bengaluru|pest|Professional explained things well and did a thorough job.|pos|0|unclear|unknown|trust
+v11|uc|https://www.urbancompany.com/bangalore-pest-control-malleshwaram|Bengaluru|pest|Explained everything before starting; well mannered; thanks UC for the training.|pos|0|unclear|unknown|trust
+v12|uc|https://www.urbancompany.com/bangalore-pest-control-bannerughatta|Bengaluru|pest|"Good and hardworking."|pos|0|unclear|unknown|none
+v13|uc|https://urbancompany.com/bangalore-pest-control-harlur|Bengaluru|pest|"Good service. Thank you."|pos|0|unclear|unknown|none
+v14|uc|https://www.urbancompany.com/bangalore-mens-grooming-suryanagar|Bengaluru|salon|Barber was outstanding and disciplined; highly recommended.|pos|0|unclear|unknown|none
+v15|uc|https://www.urbancompany.com/bangalore-mens-grooming-suryanagar|Bengaluru|salon|"Total waste of money." The professional seemed uninterested.|neg|1|unclear|unknown|quality
+v16|uc|https://www.urbancompany.com/bangalore-mens-grooming-suryanagar|Bengaluru|salon|"He is the best!"|pos|0|unclear|unknown|none
+v17|uc|https://www.urbancompany.com/bangalore-mens-grooming-suryanagar|Bengaluru|salon|"Very professional and efficient. Will recommend."|pos|0|unclear|unknown|none
+v18|uc|https://www.urbancompany.com/bangalore-mens-grooming-suryanagar|Bengaluru|salon|"Very polite and professional. Did the job well."|pos|0|unclear|unknown|none
+v19|uc|https://www.urbancompany.com/bangalore-mens-grooming-suryanagar|Bengaluru|salon|Barber was extremely patient with a senior citizen father; called an asset to the company.|pos|0|unclear|unknown|trust
+v20|uc|https://www.urbancompany.com/bangalore-mens-grooming-pulikeshi-nagar|Bengaluru|salon|Unskilled beard styling broke their trust; probably the last time they use UC.|neg|1|wont|unknown|quality
+v21|uc|https://www.urbancompany.com/bangalore-mens-grooming-hongasandra|Bengaluru|salon|Bad salon visit; says they will never book again.|neg|1|wont|unknown|quality
+v22|uc|https://www.urbancompany.com/delhi-ncr-mens-grooming-sector-51-gurgaon|Gurugram|salon|Inexperienced barber gave their son an uneven haircut.|neg|1|unclear|unknown|quality
+v23|uc|https://www.urbancompany.com/bangalore-mens-grooming-gattahalli|Bengaluru|salon|Has used UC for several years; first time facing rude behaviour.|neg|1|unclear|uc|quality
+v24|uc|https://www.urbancompany.com/bangalore-mens-grooming-marathahalli|Bengaluru|salon|"wonderful service. would get it done again!"|pos|0|will|uc|none
+v25|uc|https://www.urbancompany.com/bangalore-mens-grooming-rt-nagar|Bengaluru|salon|First salon booking on UC; the barber understood exactly what was wanted.|pos|0|unclear|unknown|none
+v26|uc|https://www.urbancompany.com/bangalore-mens-grooming-gollarahatti|Bengaluru|salon|Salon at home was punctual and hygienic, with salon-quality work without leaving home.|pos|0|unclear|unknown|trust
+v27|uc|https://www.urbancompany.com/delhi-ncr-mens-grooming-mandi-house|Delhi|salon|"Professional work, done promptly."|pos|0|unclear|unknown|none
+v28|uc|https://www.urbancompany.com/delhi-ncr-mens-grooming-mandi-house|Delhi|salon|Hindi review praising the barber by name and wishing his work grows.|pos|0|unclear|unknown|none
+v29|uc|https://www.urbancompany.com/delhi-ncr-mens-grooming-mandi-house|Delhi|salon|4.5 stars: barber left the main gate open on the way out.|pos|0|unclear|unknown|quality
+v30|uc|https://www.urbancompany.com/delhi-ncr-mens-grooming-mandi-house|Delhi|salon|"Very nice haircut and soothing massage."|pos|0|unclear|unknown|none
+v31|uc|https://www.urbancompany.com/delhi-ncr-mens-grooming-mandi-house|Delhi|salon|Barber was on time and did the work nicely.|pos|0|unclear|unknown|none
+v32|uc|https://www.urbancompany.com/delhi-ncr-mens-grooming-mandi-house|Delhi|salon|"good person with good work"|pos|0|unclear|unknown|none
+v33|uc|https://www.urbancompany.com/delhi-ncr-mens-grooming-mandi-house|Delhi|salon|Father's Day facial skipped the promised massage; the previous facial had been good.|neg|1|unclear|uc|quality
+v34|uc|https://www.urbancompany.com/pune-washing-machine-repair-magarpatta-city-mundhwa|Pune|ac|"Excellent service"|pos|0|unclear|unknown|none
+v35|uc|https://www.urbancompany.com/pune-washing-machine-repair-magarpatta-city-mundhwa|Pune|ac|"He did the job well"|pos|0|unclear|unknown|none
+v36|uc|https://www.urbancompany.com/pune-washing-machine-repair-magarpatta-city-mundhwa|Pune|ac|Washing machine repair done well, including cleaning.|pos|0|unclear|unknown|none
+v37|uc|https://www.urbancompany.com/pune-washing-machine-repair-magarpatta-city-mundhwa|Pune|ac|2.5 stars: descaling not done, detergent tray left greasy.|neu|1|unclear|unknown|quality
+v38|uc|https://www.urbancompany.com/pune-washing-machine-repair-magarpatta-city-mundhwa|Pune|ac|"Excellent Communication!"|pos|0|unclear|unknown|none
+v39|uc|https://www.urbancompany.com/pune-washing-machine-repair-magarpatta-city-mundhwa|Pune|ac|Replacement part far above market price, machine still broken, warranty showed expired within a day.|neg|1|unclear|unknown|charges
+v40|uc|https://www.urbancompany.com/pune-washing-machine-repair-magarpatta-city-mundhwa|Pune|ac|Technician seemed uninterested and misguided them; lost time and money.|neg|1|unclear|unknown|quality
+v41|uc|https://urbancompany.com/pune-washing-machine-repair-national-games-park-baner|Pune|ac|Hose replaced but the machine still leaks after paying in full.|neg|1|unclear|uc|quality
+v42|uc|https://www.urbancompany.com/pune-washing-machine-repair|Pune|ac|Technician had good knowledge and was proactive in checking the machine.|pos|0|unclear|unknown|trust
+v43|uc|https://urbancompany.com/pune-washing-machine-repair-guruwar-peth|Pune|ac|One star: "Give split of repair cost n material".|neg|1|unclear|unknown|charges
+v44|uc|https://urbancompany.com/pune-washing-machine-repair-tyni-audyogic-wasahat-kondhwa|Pune|ac|Technician made a 12-year-old washing machine work like new for about ₹6,000.|pos|0|unclear|unknown|none
+v45|uc|https://www.urbancompany.com/pune-washing-machine-repair-ganeshwadi-deccan-gymkhana|Pune|ac|"He came on time and completed the work."|pos|0|unclear|unknown|none
+v46|uc|https://www.urbancompany.com/bangalore-professional-cleaning-services|Bengaluru|cleaning|"Very thorough and professional approach!"|pos|0|unclear|unknown|none
+v47|uc|https://www.urbancompany.com/bangalore-professional-cleaning-services|Bengaluru|cleaning|"Very good cleaning"|pos|0|unclear|unknown|none
+v48|uc|https://www.urbancompany.com/bangalore-professional-cleaning-services|Bengaluru|cleaning|"Satisfactory service"|pos|0|unclear|unknown|none
+v49|uc|https://www.urbancompany.com/bangalore-professional-cleaning-services|Bengaluru|cleaning|Names the professional; amazing experience, very professional.|pos|0|unclear|unknown|none
+v50|uc|https://www.urbancompany.com/bangalore-professional-cleaning-services|Bengaluru|cleaning|"Well cleaned and done quickly"|pos|0|unclear|unknown|none
+v51|uc|https://www.urbancompany.com/bangalore-professional-cleaning-services|Bengaluru|cleaning|Extremely happy with an intense bathroom cleaning.|pos|0|unclear|unknown|none
+v52|uc|https://www.urbancompany.com/hyderabad-professional-home-cleaning-old-malakpet|Hyderabad|cleaning|Cleaning partner was rude and unethical.|neg|1|unclear|unknown|quality
+v53|uc|https://www.urbancompany.com/hyderabad-professional-home-cleaning-kavuri-hills-madhapur|Hyderabad|cleaning|Team vacuumed but did not clean properly before wet-mopping.|neg|1|unclear|unknown|quality
+v54|uc|https://www.urbancompany.com/ar/near-me/lg-ac-service-center-near-me||ac|Technician asked for extra money and missed that only a switch was faulty.|neg|1|unclear|unknown|charges
+v55|uc|https://www.urbancompany.com/ar/kolkata-ac-service-repair-joka|Kolkata|ac|Professional and on time: "will continue to use again".|pos|0|will|uc|none
+v56|uc|https://www.urbancompany.com/delhi-ncr-ac-service-repair-block-a-sector-12-gurgaon|Gurugram|ac|"I would definitely book the service again through Urban Company."|pos|0|will|uc|none
+v57|uc|https://www.urbancompany.com/ar/delhi-ncr-ac-installation|Ghaziabad|ac|"Again having same issue."|neg|1|unclear|unknown|quality
+v58|uc|https://www.urbancompany.com/ar/delhi-ncr-ac-repair|Gurugram|ac|Two stars: "asked for extra money".|neg|1|unclear|unknown|charges
+v59|uc|https://urbancompany.com/visakhapatnam-women-hair-services|Visakhapatnam|salon|Hair stylist did excellent work; very satisfied.|pos|0|unclear|unknown|none
+v60|uc|https://www.urbancompany.com/ar/near-me/ac-repair-near-me||ac|Good technician; a leak after the service is being watched before a final rating.|pos|0|unclear|unknown|none`;
+const CORPUS=RAW.split('\n').map(l=>{const a=l.split('|');return{id:a[0],s:a[1],u:a[2],c:a[3],k:a[4],t:a[5],v:a[6],w:+a[7],r:a[8],ro:a[9],th:a[10]}});
+const SEC=[
+['i1','Broker research (Feb 2026)',AN,'Repeat users generated 84.2% of NTV in 9MFY26, up from 72.1% in FY22.','context'],
+['i2','Q4 FY26 earnings call',C26,'83% of NTV comes from retained users; transacting users up 24% to 8.4 million.','context'],
+['i3','Q2 FY27 shareholder letter',L27,'Year-1 NTV retention by cohort ranges from 72.8% (Sep 2022) to 88.7% (Sep 2025).','context'],
+['i4','Broker research (Feb 2026)',AN,'Customers use about 1.3 categories in year one; the 2018 cohort reached 5.6 by year seven.','blindspot'],
+['i5','Broker research (Feb 2026)',AN,'An average customer uses the app 8 to 10 times a year.','episodic'],
+['i6','Broker research (Feb 2026)',AN,'Channel checks: 4 in 10 customer and professional pairs went off-platform at some stage.','person'],
+['i7','Q2 FY27 earnings call',C27,'Management names word of mouth as the biggest source of new users.','trust'],
+['i8','Q2 FY27 shareholder letter',L27,'About 45% of new users in InstaHelp micro-markets arrive through InstaHelp; some move on to core services.','blindspot'],
+['i9','Q2 FY27 earnings call',C27,'Management calls InstaHelp the frequency layer the home platform needs; core services lack one.','episodic'],
+['i10','Q4 FY26 call and Q2 FY27 letter',C26,'Native purifiers: about 75% renew filters, with reminder calls and AI voice agents handling most refresh bookings. No such reminders are disclosed for core services.','untracked'],
+['i11','Q4 FY26 earnings call',C26,'Consumer activity peaks in Q1 and Q3, so demand is seasonal.','episodic'],
+['i12','Q2 FY27 earnings call',C27,'Almost ten times more AC servicing orders than water purifier orders.','untracked'],
+['i13','Broker research (Feb 2026)',AN,'Survey of 100 metro households: 78% have a permanent house help; 81% rarely look for a stand-in during leave.','smalljob'],
+['i14','IPO advertisement, risk factors (Sep 2025)','https://nsearchives.nseindia.com/corporate/ADV_INE0CAZ01013_16SEP2025.pdf','Risk factor: professionals build clientele on the platform, then transact with customers outside it.','person'],
+['i15','Outlook Business','https://www.outlookbusiness.com/amp/story/in-depth/the-urban-cost-of-gig-service','Many partners take repeat offline orders from customers to avoid the commission.','person'],
+['g1','Voltas maintenance guide','https://www.voltas.com/blogs/articles/maintain-your-ac-for-long-term-efficiency','Many homeowners delay AC servicing until it stops cooling; twice a year is advised.','untracked'],
+['g2','Haier maintenance guide','https://www.haier.com/in/blogs/how-often-should-you-service-your-air-conditioner.shtml','Service an AC every six months in India; many wait until cooling drops.','untracked'],
+['g3','NoBroker homeowner checklist','https://www.nobroker.in/blog/homeowners-maintenance-checklist','Seasonal tasks: pest control after the monsoon, geyser before winter, tank checks.','untracked'],
+['g4','Urban Company blog',U+'blog/what-happens-after-you-book-an-urban-company-ac-service','The brand asks customers to agree to all repairs the technician suggests, which can feed upsell suspicion.','charges'],
+['g5','Urban Company blog',U+'blog/how-to-clean-like-a-pro-the-ultimate-home-deep-cleaning-checklist','Deep cleans are tied to triggers: moving in, returning from a long trip, festivals.','episodic'],
+['g6','NoBrokerHood blog','https://www.nobrokerhood.com/blog/strengthen-communication-with-society-forum/','Residents share electrician and plumber recommendations on society forums and groups.','smalljob'],
+['g8','Urban Company AC service page','https://www.urbancompany.com/delhi-ncr-ac-service-repair-block-a-sector-12-gurgaon','An AC annual plan of two services a year shows about 2.8 million reviews; the second visit can be taken any time in the year, so the customer still has to remember it.','untracked'],
+['g9','Urban Company AC service FAQ','https://www.urbancompany.com/mumbai-ac-service','Customers can request the same professional for future services; the open question is whether they know and use it.','person'],
+['g10','Urban Company article','https://urbancompany.com/articles/how-frequently-should-ac-service-be-done','AC service is recommended one to three times a year depending on use.','untracked'],
+['g11','Urban Company cockroach control pages','https://www.urbancompany.com/delhi-ncr-pest-control-laxman-vihar-industrial-area-sector-3a-gurgaon','Cockroach treatment pages list a 3-month warranty (some city pages show 60 days): a cycle that falls inside the 90-day window.','untracked'],
+['g12','Healthline','https://www.healthline.com/health/beauty-skin-care/how-long-does-waxing-last','Waxing lasts about 3 to 6 weeks before regrowth, so salon services can repeat inside 90 days in the same category.','untracked'],
+['g7','MyGate survey','https://mygate.com/blog/author/kenneth/page/146','44% would use technology to check the credibility of an electrician or plumber.','trust']
+].map(a=>({id:a[0],n:a[1],u:a[2],t:a[3],th:a[4]}));
+const TARGET={pos:.95,neu:.013,neg:.037};
+const GOLD=['u1','u7','u10','u11','u13','u18','u23','u25','u26','u35','u36','u37','v2','t6','t9','v48','t13','c1','c4','c5'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const pct=x=>(x*100).toFixed(x<.1?1:0)+'%';
+const safeUrl=u=>/^https:\/\//.test(u||'')?u:'';
+let added=[],survey=null,sample=null,aiGold=null;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+added=store.get('uc-added-v1',[]);
+let labels=store.get('uc-golden-v2',{});
+const voice=()=>CORPUS.concat(added);
+function shares(items,weighted){const n={pos:0,neu:0,neg:0};items.forEach(i=>n[i.v]=(n[i.v]||0)+1);const N=items.length||1;const s={};let W=0;items.forEach(i=>{const x=weighted&&n[i.v]?TARGET[i.v]/(n[i.v]/N):1;W+=x;s[i.th]=(s[i.th]||0)+x});for(const k in s)s[k]/=W||1;return s}
+function wrongShare(items,weighted){const n={pos:0,neu:0,neg:0};items.forEach(i=>n[i.v]++);const N=items.length||1;let W=0,X=0;items.forEach(i=>{const x=weighted&&n[i.v]?TARGET[i.v]/(n[i.v]/N):1;W+=x;if(i.w)X+=x});return X/(W||1)}
+function corr(th){return SEC.filter(s=>s.th===th).length}
+function surveyShares(){if(!survey||!survey.non)return null;const s={};survey.reasons.forEach(r=>{if(TH[r.th])s[r.th]=(s[r.th]||0)+1});for(const k in s)s[k]/=survey.non;return s}
+function ranking(){const v=voice(),raw=shares(v,0),cor=shares(v,1),sv=surveyShares();return Object.keys(TH).filter(k=>TH[k].f!=='N').map(k=>{const m=TH[k];const reach=sv?.4*(cor[k]||0)+.6*(sv[k]||0):(cor[k]||0);const e=1+.15*Math.min(corr(k),3);return{k,m,raw:raw[k]||0,cor:cor[k]||0,sv:sv?(sv[k]||0):null,reach,e,ix:reach*m.c*m.x*e,pend:reach===0&&corr(k)>0}}).sort((a,b)=>b.ix-a.ix||(b.pend-a.pend))}
+function renderTop(){const v=voice();const srcN=new Set(v.map(i=>i.s)).size+3;
+$('kpis').innerHTML=[[CORPUS.length+added.length,'customer posts coded'],[SEC.length,'filings, research and guides used to corroborate'],[srcN,'source types'],['84%','of NTV from repeat users (broker research, 9MFY26)']].map(([b,s])=>`<div class="kpi"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+const a=wrongShare(v,0),b=wrongShare(v,1);
+$('flip').innerHTML=`<div><b>${pct(a)}</b><span class="sm">of public posts describe a booking that went wrong</span></div><div><b>${pct(b)}</b><span class="sm">of customers, once reweighted to the public star mix</span></div>`;
+const raw=shares(v,0),cor=shares(v,1);const ks=Object.keys(TH).filter(k=>raw[k]||cor[k]).sort((x,y)=>(cor[y]||0)-(cor[x]||0));const mx=Math.max(...ks.map(k=>Math.max(raw[k]||0,cor[k]||0)),.01);
+$('bias').innerHTML=ks.map(k=>`<div class="row"><div class="lab">${esc(TH[k].l)}${TH[k].f==='N'?'':`<div class="fam">${esc(FAM[TH[k].f])}</div>`}</div><div class="bars"><div class="bl"><span class="bar" style="width:${(raw[k]||0)/mx*80}%"></span>${pct(raw[k]||0)}</div><div class="bl"><span class="bar c" style="width:${(cor[k]||0)/mx*80}%"></span>${pct(cor[k]||0)}</div></div></div>`).join('')}
+function renderRank(){const R=ranking();const mx=Math.max(...R.map(r=>r.ix),.001);const sv=!!survey;
+$('rankT').innerHTML=`<thead><tr><th>Theme</th><th class="n">Raw public</th><th class="n">Corrected</th><th class="n">Survey</th><th class="n">Sources</th><th class="n">Control</th><th class="n">90-day fit</th><th class="n">Index</th></tr></thead><tbody>`+R.map(r=>`<tr><td><b>${esc(r.m.l)}</b><div class="fam">${esc(FAM[r.m.f])}</div></td><td class="n">${pct(r.raw)}</td><td class="n">${pct(r.cor)}</td><td class="n">${r.sv==null?'–':pct(r.sv)}</td><td class="n">${corr(r.k)}</td><td class="n">${r.m.c.toFixed(2)}</td><td class="n">${r.m.x.toFixed(2)}</td><td class="n">${r.pend?'<span class="pend">size pending survey</span>':`<div class="ix"><span class="bar" style="width:${Math.max(2,r.ix/mx*70)}px"></span>${(r.ix*100).toFixed(1)}</div>`}</td></tr>`).join('')+'</tbody>';
+const pd=R.filter(r=>r.pend).map(r=>r.m.l.toLowerCase());$('rankH').textContent=`${R[0].m.l} and ${R[1].m.l.toLowerCase()} lead the opportunity index`+(pd.length?`; ${pd.join(' and ')} still need${pd.length>1?'':'s'} the survey to size`:'');
+$('rankNote').textContent=sv?`Reach blends 40% corrected public share with 60% survey share (${survey.non} non-rebookers of ${survey.n} eligible responses).`:'Reach is the corrected public share until survey responses are loaded. Themes that public posts cannot see but filings support are marked "size pending survey".';
+const v=voice(),cats=Object.keys(CAT).filter(c=>v.some(i=>i.k===c)),ths=Object.keys(TH).filter(t=>v.some(i=>i.th===t));
+$('matrix').innerHTML=`<thead><tr><th>Theme</th>${cats.map(c=>`<th class="n">${esc(CAT[c])}</th>`).join('')}</tr></thead><tbody>`+ths.map(t=>`<tr><td>${esc(TH[t].l)}</td>${cats.map(c=>{const n=v.filter(i=>i.th===t&&i.k===c).length;return`<td class="n"${n?` style="background:color-mix(in srgb,var(--acc) ${Math.min(60,n*12)}%,transparent)"`:''}>${n||''}</td>`}).join('')}</tr>`).join('')+'</tbody>'}
+function chips(i){return`<span class="chip a">${esc(TH[i.th]?.l||i.th)}</span><span class="chip">${i.w?'went wrong':'nothing wrong'}</span><span class="chip">${esc(ROUTE[i.ro]||i.ro)}</span><span class="chip">intent: ${esc(i.r)}</span>`}
+function renderCorpus(){const v=voice();const fs=$('fSrc').value,ff=$('fFam').value,fc=$('fCat').value,q=$('fQ').value.toLowerCase();
+const rows=v.filter(i=>(!fs||i.s===fs)&&(!ff||TH[i.th]?.f===ff)&&(!fc||i.k===fc)&&(!q||i.t.toLowerCase().includes(q)));
+$('corpusH').textContent=`Coded corpus: ${v.length} customer posts (showing ${rows.length})`;
+$('corpT').innerHTML='<thead><tr><th>ID</th><th>Source</th><th>Category</th><th>Post</th><th>Codes</th></tr></thead><tbody>'+rows.map(i=>{const u=safeUrl(i.u);return`<tr><td>${esc(i.id)}</td><td>${u?`<a href="${esc(u)}">${esc(SRC[i.s]?.split(' (')[0]||i.s)}</a>`:esc(SRC[i.s]||i.s)}${i.c?`<div class="fam">${esc(i.c)}</div>`:''}</td><td>${esc(CAT[i.k]||i.k)}</td><td>${esc(i.t)}</td><td>${chips(i)}</td></tr>`}).join('')+'</tbody>';
+$('secT').innerHTML='<thead><tr><th>ID</th><th>Source</th><th>Finding</th><th>Supports</th></tr></thead><tbody>'+SEC.map(s=>`<tr><td>${esc(s.id)}</td><td><a href="${esc(s.u)}">${esc(s.n)}</a></td><td>${esc(s.t)}</td><td>${s.th==='context'?'Metric context':esc(TH[s.th].l)}</td></tr>`).join('')+'</tbody>'}
+function fillFilters(){const opt=(o,all)=>`<option value="">${all}</option>`+Object.entries(o).map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('');$('fSrc').innerHTML=opt(SRC,'All sources');$('fFam').innerHTML=opt(FAM,'All families');$('fCat').innerHTML=opt(CAT,'All categories');
+$('cbT').innerHTML='<thead><tr><th>Theme</th><th>Family</th><th>Definition</th><th class="n">Control</th><th class="n">90-day fit</th><th>Why these scores</th></tr></thead><tbody>'+Object.values(TH).map(m=>`<tr><td><b>${esc(m.l)}</b></td><td>${esc(FAM[m.f])}</td><td>${esc(m.d)}</td><td class="n">${m.c.toFixed(2)}</td><td class="n">${m.x.toFixed(2)}</td><td>${esc(m.r)}</td></tr>`).join('')+'</tbody>'}
+/* coders */
+const CODEBOOK=`You code customer feedback about Urban Company, an Indian home-services app, for a study of why customers do or do not book another service within 90 days of a completed booking. Code each item on these fields:
+k: category, one of ${Object.keys(CAT).join(', ')} (ac includes all appliances).
+c: city if stated, else "".
+v: valence pos, neu or neg.
+w: 1 if this specific booking went wrong (poor job, no-show, overcharge, bad support), else 0.
+r: stated intent to book Urban Company again: will, wont or unclear.
+ro: where the next need goes, one of ${Object.keys(ROUTE).join(', ')}. uc includes asking Urban Company for the same professional; same_pro means dealing with the professional directly, outside the app.
+th: the single primary theme, one of:
+${Object.entries(TH).map(([k,m])=>`- ${k}: ${m.d}`).join('\n')}
+Use none when the post gives no mechanism at all (for example "good service"). If this booking went wrong, th is the failure itself (quality, reliability, charges or support), even when the post also says where the next need went; put that in ro. Only when nothing went wrong, pick from episodic, untracked, person, smalljob, blindspot, delegated or trust.
+Code only what the post states; never infer a route or a reason the post does not give.
+q: the shortest phrase from the item, at most 12 words, that justifies th.
+Return only a JSON array of objects with fields i, k, c, v, w, r, ro, th, q, where i is the item number given.`;
+const RX=[['person',/same (pro|professional|person|plumber|electrician|technician|guy|team)|book (him|her|them) again|directly|offline|outside the app|his number|her number/i],['blindspot',/did ?n[o']?t know|didn'?t know|not sure .*(do|offer)|forgot .*(also|does)|only (use|used|for) .*(for|salon|clean)/i],['untracked',/remind|due|every (6|six) months|forgot|before summer|annual|yearly|schedule|servic(e|ing) (is )?due/i],['smalljob',/local (maid|guy|hand)|watchman|society (plumber|electrician|staff)|apartment maintenance|building (staff|maintenance)|small (job|task|fix)|maid/i],['episodic',/moving in|moved in|move-in|shift(ed|ing)|festival|diwali|guests|one[- ]time|just once|wedding/i],['reliability',/no.?show|did ?n[o']?t (come|turn up|show)|cancel|resched|late|waiting|wait/i],['charges',/charg|price|expensive|cost|overcharg|extra|gas|estimate|loot|scam|₹|rs\.?\s?\d/i],['support',/support|customer care|refund|chat|escalat|warranty/i],['trust',/honest|trust|verified|safe|explained|transparent/i]];
+function ruleCode(t){const neg=/worst|pathetic|disappoint|never|bad|poor|scam|regret|not worth|loot|waste|rude|terrible/i.test(t),pos=/good|great|excellent|worth|happy|recommend|thank|amazing|perfect|nice/i.test(t);
+const v=neg&&!pos?'neg':pos&&!neg?'pos':neg?'neg':'neu';let th=(RX.find(([,r])=>r.test(t))||[])[0]||(v==='pos'?'none':v==='neg'?'quality':'none');
+const ro=/directly|offline|outside the app|his number|her number/i.test(t)?'same_pro':/same (pro|professional|person|plumber|electrician|technician|team)|him again|her again/i.test(t)?'uc':/society|building|apartment|watchman/i.test(t)?'building':/local|nearby|maid/i.test(t)?'local':/brand|service cent/i.test(t)?'brand':/friend|neighbo|whatsapp/i.test(t)?'friend':/myself|diy/i.test(t)?'diy':'unknown';
+const k=/clean|maid|bathroom|kitchen|sofa/i.test(t)?'cleaning':/\bac\b|air ?con|fridge|washing|geyser|appliance|chimney/i.test(t)?'ac':/plumb|tap|leak|drain|toilet/i.test(t)?'plumbing':/electric|fan|switch|wiring|light/i.test(t)?'electrical':/carpent|furniture|door|hinge/i.test(t)?'carpentry':/pest|termite|cockroach/i.test(t)?'pest':/salon|facial|wax|haircut|spa|massage/i.test(t)?'salon':/purifier|\bro\b/i.test(t)?'purifier':/insta ?help/i.test(t)?'instahelp':'other';
+return{k,c:'',v,w:v==='neg'?1:0,r:/never|won'?t|not again|last booking/i.test(t)?'wont':/again|next time|will book/i.test(t)?'will':'unclear',ro,th,q:'',by:'rules'}}
+async function aiCode(texts,onStep){const out=[];for(let b=0;b<texts.length;b+=15){const chunk=texts.slice(b,b+15);onStep&&onStep(b,texts.length);
+const prompt=CODEBOOK+'\n\nItems:\n'+chunk.map((t,j)=>`${j}. ${t.slice(0,1200)}`).join('\n');
+let arr;try{arr=await sample.json(prompt,{modelTier:'default'})}catch(e){throw e}
+if(!Array.isArray(arr))arr=arr&&Array.isArray(arr.items)?arr.items:[];
+chunk.forEach((t,j)=>{const a=arr.find(x=>+x.i===j)||{};const ok=f=>a[f]!=null&&a[f]!=='';const rc=ruleCode(t);
+out.push({k:CAT[a.k]?a.k:rc.k,c:String(a.c||''),v:['pos','neu','neg'].includes(a.v)?a.v:rc.v,w:ok('w')?(+a.w?1:0):rc.w,r:['will','wont','unclear'].includes(a.r)?a.r:'unclear',ro:ROUTE[a.ro]?a.ro:rc.ro,th:TH[a.th]?a.th:rc.th,q:String(a.q||''),by:TH[a.th]?'ai':'rules'})})}return out}
+async function code(texts,onStep){if(sample){try{return await aiCode(texts,onStep)}catch(e){$('codeStatus').textContent='AI coder unavailable ('+(e&&(e.status||e.code)||'error')+'); used the rule coder instead.'}}return texts.map(ruleCode)}
+function setAI(){const on=!!sample;$('aiState').textContent=on?'AI coding is on: posts are coded by Google Gemini with the codebook below, falling back to a keyword rule coder if a call fails.':'AI coding is off on this copy, so posts are coded by the keyword rule coder. The README explains how to switch on Gemini.';$('gsAI').disabled=!on;$('csvAI').disabled=!(on&&survey&&survey.free.length)}
+$('codeBtn').addEventListener('click',async()=>{const texts=$('paste').value.split(/\n\s*\n/).map(s=>s.trim()).filter(s=>s.length>8);if(!texts.length){$('codeStatus').textContent='Paste at least one post first.';return}
+$('codeBtn').disabled=true;$('codeStatus').textContent=`Coding ${texts.length} post${texts.length>1?'s':''}…`;
+try{const res=await code(texts,(b,n)=>{$('codeStatus').textContent=`Coding posts ${b+1} to ${Math.min(b+15,n)} of ${n}…`});const base=added.length;
+res.forEach((r,j)=>{const url=(texts[j].match(/https:\/\/\S+/)||[''])[0];added.push({id:'p'+(base+j+1),s:'paste',u:url,c:r.c,k:r.k,t:texts[j].slice(0,600),v:r.v,w:r.w,r:r.r,ro:r.ro,th:r.th,by:r.by})});
+store.set('uc-added-v1',added);$('paste').value='';$('codeStatus').textContent=`Added ${res.length} post${res.length>1?'s':''} (${res.filter(r=>r.by==='ai').length} coded by AI). Ranking updated.`;renderAll()}catch(e){$('codeStatus').textContent='Coding failed; nothing was added.'}$('codeBtn').disabled=false});
+$('clearAdded').addEventListener('click',()=>{added=added.filter(i=>i.s==='survey');store.set('uc-added-v1',added);$('codeStatus').textContent='Pasted posts removed.';renderAll()});
+/* survey */
+function parseCSV(t){t=t.replace(/\r/g,'');const d=(t.split('\n')[0].match(/\t/g)||[]).length>0?'\t':',';const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}else if(ch==='"'&&f==='')q=true;else if(ch===d){row.push(f);f=''}else if(ch==='\n'){row.push(f);rows.push(row);row=[];f=''}else f+=ch}if(f||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()))}
+const QK={rec:'last 6 months',total:'how many urban company bookings',cat:'what was it for',again:'book urban company again',sat:'satisfied',chan:'first come across',route:'how did it get done',why:'why did you go that route',reason:'main reason',prompt:'what prompted',style:'how you handle',house:'who lives',arr:'who usually arranges',city:'which city'};
+function reasonTheme(reason,style){const r=reason.toLowerCase();if(/did not need|didn'?t need|no need/.test(r))return/schedule|plan/i.test(style)?'episodic':'untracked';if(/cross my mind|forgot/.test(r))return'blindspot';if(/not sure|didn'?t know|did not know/.test(r))return'blindspot';if(/regular person/.test(r))return'person';if(/someone else/.test(r))return'delegated';if(/expensive|price|cost/.test(r))return'charges';if(/slot/.test(r))return'reliability';return r.trim()?'other':''}
+function readSurvey(text){const rows=parseCSV(text);if(rows.length<2)throw new Error('Need a header row and at least one response.');const h=rows[0].map(x=>x.toLowerCase());const C={},miss=[];for(const[k,s]of Object.entries(QK)){C[k]=h.findIndex(x=>x.includes(s));if(C[k]<0&&['again','reason','cat'].includes(k))miss.push(s)}
+if(C.again<0)throw new Error('Could not find the question about booking again within 3 months.');
+const g=(r,k)=>C[k]>=0?(r[C[k]]||'').trim():'';
+const recs=rows.slice(1).map(r=>({rec:g(r,'rec'),total:g(r,'total'),cat:g(r,'cat'),again:g(r,'again'),sat:g(r,'sat'),chan:g(r,'chan'),route:g(r,'route'),why:g(r,'why'),reason:g(r,'reason'),prompt:g(r,'prompt'),style:g(r,'style'),house:g(r,'house'),arr:g(r,'arr'),city:g(r,'city')})).filter(r=>!/^no/i.test(r.rec));
+const el=recs.filter(r=>/^yes|^no/i.test(r.again));el.forEach(r=>r.yes=/^yes/i.test(r.again)?1:0);
+const non=el.filter(r=>!r.yes);const reasons=non.map(r=>({th:reasonTheme(r.reason,r.style),r}));
+const free=[];recs.forEach(r=>{if(r.why.length>8)free.push(`${r.why} (route: ${r.route||'not stated'}; first booking: ${r.cat||'?'}; city: ${r.city||'?'})`);if(r.prompt.length>8)free.push(`${r.prompt} (what prompted a repeat booking; first booking: ${r.cat||'?'})`)});
+return{n:el.length,all:recs.length,pending:recs.length-el.length,non:non.length,yes:el.length-non.length,el,reasons,free,miss}}
+function xtab(el,key,label){const m={};el.forEach(r=>{const v=(r[key]||'Not stated').split(';')[0].trim()||'Not stated';(m[v]=m[v]||{n:0,y:0}).n++;m[v].y+=r.yes});const rows=Object.entries(m).sort((a,b)=>b[1].n-a[1].n);if(!rows.length)return'';
+return`<h3 style="font-size:16px;margin:18px 0 6px">Rebooked within 90 days, by ${esc(label)}</h3><div class="scroll"><table><thead><tr><th>${esc(label)}</th><th class="n">Responses</th><th class="n">Rebooked</th></tr></thead><tbody>${rows.map(([k,o])=>`<tr><td>${esc(k)}</td><td class="n">${o.n}</td><td class="n">${pct(o.y/o.n)}${o.n<5?' <span class="fam">small n</span>':''}</td></tr>`).join('')}</tbody></table></div>`}
+function renderSurvey(){if(!survey){return}const s=survey;const tc={};s.reasons.forEach(x=>{const k=x.th||'blank';tc[k]=(tc[k]||0)+1});const rc={};s.el.forEach(r=>{const k=(r.route||'Not stated');rc[k]=(rc[k]||0)+1});
+$('surveyOut').innerHTML=`<div class="flip"><div><b>${s.n}</b><span class="sm">eligible responses (${s.pending} still inside 90 days, excluded)</span></div><div><b>${s.n?pct(s.yes/s.n):'–'}</b><span class="sm">booked again within 90 days</span></div></div>
+<h3 style="font-size:16px;margin:12px 0 6px">Why non-rebookers did not book again (${s.non})</h3>${Object.entries(tc).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div class="row"><div class="lab">${esc(TH[k]?.l||(k==='other'?'Other reason':'No reason given'))}<div class="fam">${esc(TH[k]?FAM[TH[k].f]:'')}</div></div><div class="bl"><span class="bar c" style="width:${n/s.non*70}%"></span>${n} · ${pct(n/s.non)}</div></div>`).join('')}
+<h3 style="font-size:16px;margin:18px 0 6px">Where the most recent home need went</h3>${Object.entries(rc).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div class="row"><div class="lab">${esc(k)}</div><div class="bl"><span class="bar" style="width:${n/s.n*70}%"></span>${n}</div></div>`).join('')}
+${xtab(s.el,'cat','first booking category')}${xtab(s.el,'chan','how they found Urban Company')}${xtab(s.el,'house','household')}${xtab(s.el,'style','approach to home services')}${xtab(s.el,'total','total bookings')}${xtab(s.el,'city','city')}
+<p class="sm mut">"Did not need anything" is split: planners count as a one-off trigger; reactive or avoiding households count as untracked due dates. Treat rows with fewer than five responses as anecdotes.</p>`}
+$('csvBtn').addEventListener('click',()=>{try{survey=readSurvey($('csv').value);$('csvStatus').textContent=`Loaded ${survey.all} responses.`+(survey.miss.length?` Could not find: ${survey.miss.join(', ')}.`:'');renderAll()}catch(e){$('csvStatus').textContent=e.message}setAI()});
+$('csvAI').addEventListener('click',async()=>{if(!survey||!survey.free.length)return;$('csvAI').disabled=true;$('csvStatus').textContent=`Coding ${survey.free.length} free-text answers…`;
+try{const res=await code(survey.free);added=added.filter(i=>i.s!=='survey');res.forEach((r,j)=>added.push({id:'s'+(j+1),s:'survey',u:'',c:r.c,k:r.k,t:survey.free[j],v:r.v,w:r.w,r:r.r,ro:r.ro,th:r.th,by:r.by}));store.set('uc-added-v1',added);$('csvStatus').textContent=`Coded ${res.length} answers and added them to the corpus.`;renderAll()}catch(e){$('csvStatus').textContent='Coding failed.'}setAI()});
+/* golden set */
+function renderGold(){const items=GOLD.map(id=>CORPUS.find(i=>i.id===id));const sel=(id,f,o)=>`<select data-g="${id}" data-f="${f}"><option value="">Choose</option>${Object.entries(o).map(([k,v])=>`<option value="${esc(k)}"${labels[id]?.[f]===k?' selected':''}>${esc(v)}</option>`).join('')}</select>`;
+$('gsList').innerHTML=items.map((i,n)=>`<div class="gi"><p><b>${n+1}.</b> ${esc(i.t)} <span class="fam">(${esc(i.id)}, ${esc(CAT[i.k])})</span></p><div class="gsel"><label>Primary theme${sel(i.id,'th',Object.fromEntries(Object.entries(TH).map(([k,m])=>[k,m.l])))}</label><label>Did this booking go wrong?${sel(i.id,'w',{1:'Yes',0:'No'})}</label><label>Where the next need goes${sel(i.id,'ro',ROUTE)}</label></div></div>`).join('');
+$('gsStatus').textContent=`${Object.values(labels).filter(l=>l.th&&l.w&&l.ro).length} of 20 fully labelled.`}
+$('gsList').addEventListener('change',e=>{const s=e.target.closest('select');if(!s)return;(labels[s.dataset.g]=labels[s.dataset.g]||{})[s.dataset.f]=s.value;store.set('uc-golden-v2',labels);$('gsStatus').textContent=`${Object.values(labels).filter(l=>l.th&&l.w&&l.ro).length} of 20 fully labelled.`});
+function agreement(codeOf){const done=GOLD.filter(id=>labels[id]?.th&&labels[id]?.w&&labels[id]?.ro);const f={th:0,w:0,ro:0,all:0};const dis=[];done.forEach(id=>{const e=codeOf(id),h=labels[id];const m={th:e.th===h.th,w:String(e.w)===h.w,ro:e.ro===h.ro};for(const k in m)f[k]+=m[k];if(m.th&&m.w&&m.ro)f.all++;else dis.push({id,e,h,m})});return{n:done.length,f,dis}}
+function agreeHTML(a,title){if(!a.n)return'';const p=x=>pct(x/a.n);
+return`<h3 style="font-size:17px;margin:18px 0 4px">${esc(title)}: ${a.n} posts compared</h3><div class="agree"><div><b>${p(a.f.th)}</b><span class="sm">theme</span></div><div><b>${p(a.f.w)}</b><span class="sm">went wrong</span></div><div><b>${p(a.f.ro)}</b><span class="sm">next route</span></div><div><b>${p(a.f.all)}</b><span class="sm">all three</span></div></div>
+${a.dis.length?`<div class="scroll"><table class="stack"><thead><tr><th>ID</th><th>Field</th><th>You</th><th>Engine</th></tr></thead><tbody>${a.dis.flatMap(d=>['th','w','ro'].filter(k=>!d.m[k]).map(k=>`<tr><td>${esc(d.id)}</td><td>${k==='th'?'Theme':k==='w'?'Went wrong':'Route'}</td><td>${esc(lab(k,d.h[k]))}</td><td>${esc(lab(k,String(d.e[k])))}</td></tr>`)).join('')}</tbody></table></div>`:'<p>No disagreements.</p>'}`}
+const lab=(k,v)=>k==='th'?(TH[v]?.l||v):k==='w'?(v==='1'?'Yes':'No'):(ROUTE[v]||v);
+let lastSeed=null,lastLive=null;
+$('cmpBtn').addEventListener('click',()=>{lastSeed=agreement(id=>CORPUS.find(i=>i.id===id));if(!lastSeed.n){$('gsStatus').textContent='Label at least one post fully first.';return}$('gsResult').innerHTML=agreeHTML(lastSeed,'Seed engine (Claude coding) against you')+(lastLive?agreeHTML(lastLive,'Live AI coder (Gemini) against you'):'')});
+$('gsAI').addEventListener('click',async()=>{if(!sample)return;$('gsAI').disabled=true;$('gsStatus').textContent='Running the live AI coder on the 20 posts…';try{const items=GOLD.map(id=>CORPUS.find(i=>i.id===id));const res=await aiCode(items.map(i=>i.t));aiGold=Object.fromEntries(GOLD.map((id,j)=>[id,res[j]]));lastLive=agreement(id=>aiGold[id]);$('gsStatus').textContent='Live AI coder finished.';$('cmpBtn').click()}catch(e){$('gsStatus').textContent='Live AI coder failed.'}setAI()});
+$('gsReset').addEventListener('click',()=>{labels={};store.set('uc-golden-v2',labels);$('gsResult').innerHTML='';lastSeed=lastLive=null;renderGold()});
+$('copyBtn').addEventListener('click',async()=>{const v=voice(),by={};v.forEach(i=>by[i.s]=(by[i.s]||0)+1);const R=ranking();
+const L=['AI EVIDENCE LOG: discovery engine summary','Sources and volume:',...Object.entries(by).map(([k,n])=>`- ${SRC[k]||k}: ${n} posts`),`- Filings, broker research and guides: ${SEC.length} items`,`Total customer posts coded: ${v.length}`,'',`Went wrong: ${pct(wrongShare(v,0))} of raw posts, ${pct(wrongShare(v,1))} after reweighting to the public star mix.`,'','Opportunity ranking:',...R.map((r,j)=>`${j+1}. ${r.m.l}: index ${r.pend?'pending survey':(r.ix*100).toFixed(1)} (raw ${pct(r.raw)}, corrected ${pct(r.cor)}${r.sv!=null?', survey '+pct(r.sv):''})`)];
+if(survey)L.push('',`Survey: ${survey.n} eligible responses, ${pct(survey.yes/(survey.n||1))} rebooked within 90 days, ${survey.non} non-rebookers.`);
+const a=lastSeed||agreement(id=>CORPUS.find(i=>i.id===id));if(a.n){L.push('',`Golden set: ${a.n} posts hand-labelled. Agreement with seed engine: theme ${pct(a.f.th/a.n)}, went wrong ${pct(a.f.w/a.n)}, route ${pct(a.f.ro/a.n)}, all three ${pct(a.f.all/a.n)}.`,'Disagreements:',...a.dis.map(d=>`- ${d.id}: `+['th','w','ro'].filter(k=>!d.m[k]).map(k=>`${k==='th'?'theme':k==='w'?'went wrong':'route'} you=${lab(k,d.h[k])}, engine=${lab(k,String(d.e[k]))}`).join('; ')))}
+if(lastLive&&lastLive.n)L.push(`Live AI coder agreement: theme ${pct(lastLive.f.th/lastLive.n)}, all three ${pct(lastLive.f.all/lastLive.n)}.`);
+try{await navigator.clipboard.writeText(L.join('\n'));$('gsStatus').textContent='Evidence summary copied.'}catch(e){$('gsStatus').textContent='Copy was blocked; select the result tables instead.'}});
+['fSrc','fFam','fCat'].forEach(id=>$(id).addEventListener('change',renderCorpus));$('fQ').addEventListener('input',renderCorpus);
+function renderAll(){renderTop();renderRank();renderCorpus();renderSurvey()}
+fillFilters();renderAll();renderGold();setAI();
+sample=(window.GharAI&&GharAI.mode()!=='off')?{json:p=>GharAI.json(p)}:null;setAI();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Only needed if you deploy the Worker from the command line (npx wrangler deploy).
+# The dashboard route in the README doesn't use this file.
+name = "ghar-helper-proxy"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Replace with your GitHub Pages address (no path, no trailing slash). Keep localhost for local testing.
+ALLOWED_ORIGINS = "https://YOUR-GITHUB-USERNAME.github.io,http://localhost:8000"
+MODEL = "gemini-3.5-flash-lite"
+
+# The key is a secret, never stored here. Set it with:
+#   npx wrangler secret put GEMINI_API_KEY

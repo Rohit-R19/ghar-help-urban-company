@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ghar helper: your home list, by chat</title>
+<meta name="description" content="Prototype home helper you text like a contact: it notes what your home needs, sorts jobs for a professional from ones you can do yourself, and shows exactly what to book.">
+<meta property="og:title" content="Ghar helper: your home list, by chat">
+<meta property="og:description" content="Text what your home needs. It keeps the list and shows exactly what to book.">
+<meta name="theme-color" content="#1b7366">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside class="intro">
+ <p class="k">Ghar helper · prototype</p>
+ <h1>Text it what your home needs. It keeps the list and tells you what to book.</h1>
+ <ol>
+  <li>Type everything in one message, like “bathroom tap leaking, buy detergent, sofa cleaning before guests”.</li>
+  <li>Tap a circle to strike off what you did yourself, or say “done detergent”.</li>
+  <li>Tap <b>Book</b> for exactly what to book in the Urban Company app.</li>
+  <li>Say “AC serviced last month” and it reminds you when it’s due.</li>
+ </ol>
+ <p id="aiNote">Checking whether the AI is available…</p>
+ <p>Testers: the ⋮ menu has “Copy test log” and “Start a fresh home”.</p>
+</aside>
+
+<main class="app" aria-label="Ghar helper chat">
+ <header class="hd">
+  <svg class="back" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div class="av" aria-hidden="true">🏠</div>
+  <div class="who"><b>Ghar helper</b><span id="state">online</span></div>
+  <button class="hb" id="listBtn" aria-label="Show my list"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button class="hb" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="menu"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></button>
+ </header>
+ <div class="menu" id="menu" hidden>
+  <button data-m="list">Show my list</button>
+  <button data-m="mem">What it remembers</button>
+  <button data-m="how">How this works</button>
+  <button data-m="ai">AI settings</button>
+  <button data-m="log">Copy test log</button>
+  <button data-m="reset">Start a fresh home</button>
+ </div>
+ <button class="pin" id="pin"><span aria-hidden="true">📌</span><span><b>Home list</b> · <span id="pinTxt"></span></span></button>
+ <div class="thread" id="thread" aria-live="polite"></div>
+ <form class="bar" id="form">
+  <div class="field"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><path d="M8 14.5c1 1.5 2.4 2.2 4 2.2s3-.7 4-2.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><label class="sr" for="msg">Message</label><input id="msg" placeholder="Message" autocomplete="off" enterkeyhint="send"></div>
+  <button class="send" id="send" aria-label="Send"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l.1 6.5L15 12 3.5 13.9z" fill="currentColor"/></svg></button>
+ </form>
+</main>
+
+<dialog id="aiDlg" aria-labelledby="aiDlgTitle"><form method="dialog">
+ <h2 id="aiDlgTitle">AI settings</h2>
+ <p id="aiDlgMode"></p>
+ <div id="keyWrap">
+  <label for="keyIn">Your Gemini API key</label>
+  <input id="keyIn" type="password" autocomplete="off" placeholder="Paste your key">
+  <p>Saved only in this browser and sent only to Google’s Gemini API. Don’t use this on a shared computer. To give everyone AI on the hosted link, set up the proxy in the README.</p>
+ </div>
+ <div class="dlgBtns"><button value="clear">Remove key</button><button value="cancel">Close</button><button value="save" class="pri">Save</button></div>
+</form></dialog>
+
+<script src="config.js"></script>
+<script src="ai.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
