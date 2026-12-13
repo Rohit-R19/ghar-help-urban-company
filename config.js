@@ -3,7 +3,7 @@
 window.GHAR_CONFIG = {
   // Your Cloudflare Worker URL, for example "https://ghar-helper-proxy.yourname.workers.dev".
   // Leave it "" and the page runs in keyword mode (or with a tester's own key, below).
-  proxyUrl: "",
+  proxyUrl: "https://ghar-helper-proxy.thisisrohit-r.workers.dev/",
 
   // Model used when a tester pastes their own key. With a proxy, the Worker's MODEL setting decides instead.
   model: "gemini-3.5-flash-lite",
