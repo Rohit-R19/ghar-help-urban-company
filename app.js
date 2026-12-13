@@ -23,6 +23,12 @@ painting:{name:'Painting and waterproofing',kw:/paint|damp|seepage|waterproof/i,
 carpentry:{name:'Carpenters',kw:/door|hinge|cupboard|drawer|furniture|wardrobe|carpent|shelf|curtain rod|bed frame/i,choose:'Repair or assembly',tell:['What is broken, with a photo'],prep:[],when:'This week'}};
 const ORDER=['sofa','pest','ac','appliance','plumbing','electrical','salon','painting','carpentry','cleaning'];
 const DIY=/\bbuy\b|bulb|battery|batteries|groceries|order|pick up|replace bulb|change bulb|refill|water (the )?plants|\bcall\b|\bpay\b|recharge|tissue|soap|detergent|milk|vegetables/i;
+const HOMEWORDS=/\b(home\b|house\b|flat\b|ghar|kitchen|bathroom|bedroom|balcony|room|wall|floor|roof|window|clean|cleaning|repair|fix|broken|kharab|not working|service|servic|book|booking|list|due|pending|remind|schedule|done|maid|guests|install|leak)/i;
+const isHome=t=>HOMEWORDS.test(t)||DIY.test(t)||ORDER.some(k=>S[k].kw.test(t));
+const OFF=/(^\s*(explain|define|what is|what are|what was|who is|who was|who are|when did|when was|where is|why (do|does|is|are|did)|how (does|do|did|is|are|can|to)|tell me|write|solve|calculate|translate|summari[sz]e|can you (write|explain|tell|solve|code|help me with))\b)|\b(poem|essay|joke|story|homework|assignment|coding|python|javascript|recipe|capital of|president|prime minister|cricket|football|ipl|movie|film|song|lyrics|stock|share market|bitcoin|crypto|weather|news|principle|theorem|equation|formula|physics|chemistry|biology|maths?|history|politics|election|chatgpt|gemini|meaning of)\b/i;
+const HELPQ=/how (does|do) (this|it|you) work|what can you do|^\s*help\s*$/i;
+const offTopic=t=>{t=t.replace(/[’‘]/g,"'");return !HELPQ.test(t)&&OFF.test(t)&&!isHome(t)};
+const REFUSE={t:'text',text:'Sorry, I can only help with things for your home 🏠 Tell me what needs doing, like “fan not working” or “deep clean before guests”, and I’ll add it to your list.',buttons:[{label:'Try an example',send:'Bathroom tap leaking, buy detergent, sofa cleaning before guests on Saturday'}]};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const KEY='ghar-v3',LKEY='ghar-log-v3';
 const DEMO={items:[{job:'ac',label:'AC service (2 ACs)',month:'2026-08'},{job:'pest',label:'Pest control',month:'2026-09'},{job:'cleaning',label:'Deep clean before Diwali',month:'2026-10'}],list:[],seen:[]};
@@ -92,7 +98,8 @@ function ruleReply(text){text=text.replace(/[’‘]/g,"'");const t=text.toLower
  if(/^(hi+|hello|hey|namaste|hola)\b/.test(t)&&t.length<24)return[{t:'text',text:'Hi! 👋 Tell me what your home needs, all in one message if you like.',buttons:[{label:'Try an example',send:EX},SHOW]}];
  if(/how (does|do) (this|it|you) work|^help$|what can you do/.test(t))return[{t:'text',text:HOW}];
  if(/thank|thanks|thx|ok(ay)?$|cool$|great$/.test(t)&&t.length<20)return[{t:'text',text:'Anytime 🙂 Text me whenever something comes up at home.'}];
- if(/\b(remember|memory|history|past jobs)\b/.test(t))return[{t:'mem'}];
+ if(offTopic(text))return[REFUSE];
+ if(/\b(remember|memory|past jobs)\b/.test(t))return[{t:'mem'}];
  if(/^(show|see|view|open)\b.*\blist\b|^(my |the )?list\??$|\b(what'?s|what is|whats) (due|pending|left|on my list)\b|^pending\??$|^due\??$/.test(t))return[{t:'list'}];
  const lm=t.match(/(serviced|cleaned|done|did|got|fixed|treated|repaired)\b.*?(last month|this month|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)/);
  if(lm){const key=ORDER.find(k=>S[k].kw.test(t)&&S[k].due);if(key){let d;if(lm[2]==='last month')d=new Date(today.getFullYear(),today.getMonth()-1,15);else if(lm[2]==='this month')d=new Date(today);else{const m=MONTHS[lm[3]];let y=today.getFullYear();if(m>today.getMonth())y--;d=new Date(y,m,15)}remember(key,ym(d));save();logEv({ev:'remember',service:key,month:ym(d)});const nx=new Date(d);nx.setMonth(nx.getMonth()+S[key].due);return[{t:'text',text:`Noted 🗓️ ${S[key].dn}, ${fM(d)}. Next one is ${dueTxt(nx).replace('due ','due around ')}; I’ll put it on your list then.`}]}}
@@ -104,6 +111,7 @@ function ruleReply(text){text=text.replace(/[’‘]/g,"'");const t=text.toLower
  if(rm){const x=findItem(rm[2],true);if(x){H.list=H.list.filter(i=>i!==x);save();logEv({ev:'remove',item:x.text});return[{t:'text',text:`Removed 🗑️ ${x.text}`}]}return[{t:'text',text:`I couldn’t find “${rm[2]}” on your list.`}]}
  const bm=t.match(/^(book|arrange|get someone for|need someone for)\s+(.+)/);
  if(bm){let x=findItem(bm[2]);if(!x||x.kind!=='pro'){const c=classify(bm[2]);if(c.kind==='pro')x=addItems([{text:bm[2],...c}],'rules')[0]||findItem(bm[2])}if(x&&x.kind==='pro')return[{t:'card',item:x}];addItems([{text:bm[2],kind:'diy'}],'rules');return[{t:'text',text:'That sounds like one you can do yourself 🙋 It’s on your list.'}]}
+ if(/\?\s*$/.test(t)&&!isHome(t))return[REFUSE];
  const parts=text.split(/,|;|\n|\band\b|\baur\b|\balso\b|\bplus\b|\.\s|\+/i).map(s=>s.trim().replace(/^(i need to|need to|i need|need|please|pls|remind me to|have to|also|and)\s+/i,'')).filter(s=>s.length>2);
  const added=addItems(parts.map(p=>Object.assign({text:p},classify(p))),'rules');
  if(!added.length)return parts.length?[{t:'text',text:'That’s already on your list 👍',buttons:[SHOW]}]:[{t:'text',text:'Tell me what your home needs, like “bathroom tap leaking, buy bulbs”.'}];
@@ -117,13 +125,19 @@ const TOOLS=[
 {name:'save_job_done',description:'Records that a recurring home job (AC service, pest control, deep clean, water purifier service) was done in a month, so it comes back on the list when due.',parameters:{type:'object',properties:{key:{type:'string',enum:Object.keys(S)},month:{type:'string',description:'YYYY-MM'}},required:['key','month']},execute:i=>{if(!S[i.key]||!/^\d{4}-\d{2}$/.test(i.month||''))return{error:'need key and YYYY-MM'};remember(i.key,i.month);save();return{saved:true}}},
 {name:'find_service',description:'Returns the Urban Company service for a kind of need: what to choose, what to tell the professional, how to prepare, when to book. Call it when the user asks how to get something done or booked.',parameters:{type:'object',properties:{key:{type:'string',enum:Object.keys(S)}},required:['key']},execute:(i,fx)=>{const s=S[i.key];if(!s)return{error:'unknown'};const x=H.list.find(z=>z.status==='open'&&z.key===i.key)||{id:null,text:s.dn||s.name,kind:'pro',key:i.key};fx.push({t:'card',item:x});return{service:s.name,choose:s.choose,tell:s.tell,prepare:s.prep,when:s.when}}}];
 const LBL={add_to_list:'add_to_list',get_list_and_memory:'get_list_and_memory',mark_done:'mark_done',save_job_done:'save_job_done',find_service:'find_service'};
-const SYSTEM=()=>`You are Ghar helper, a quick, warm assistant that keeps an Indian household's home list, chatting like a contact on a messaging app. Today is ${today.toDateString()}.
-- Whenever the user mentions things the home needs, call add_to_list once with every item split out. Use kind "diy" for buying things or simple tasks they can do, "pro" only when a professional is really needed.
-- When they say they did or bought something on the list, call mark_done. When a recurring job was done in some month, call save_job_done. For what is pending, due or remembered, call get_list_and_memory. When they ask how to get something done or booked, call find_service.
-- Reply in one or two short chat sentences in the user's language (English, Hindi or Hinglish), with at most one emoji. The app shows the list and service details itself, so don't repeat them in full.
-- You never book, message or call anyone; the user books in the Urban Company app. Never quote prices. Be honest when something is a small job or not needed yet.
-- Safety first: sparks, burning smell, shocks or smoke mean switch off and keep away; a gas smell means open windows and call the gas agency.
-Reply with plain text only.`;
+const SYSTEM=()=>`You are Ghar helper, the home-task assistant inside an Indian household's chat. Today is ${today.toDateString()}.
+Your only job: note down what the home needs, keep that list up to date, remember when recurring jobs were done, say what is due, and help the household decide what to book in the Urban Company app and when.
+Scope (strict):
+- Only respond to messages about this household's home tasks, its list, past jobs, what is due, or booking and scheduling home services. A short greeting or thanks gets one friendly line.
+- For anything else (general knowledge, science, homework, coding, writing, news, sport, money, health, other apps or companies, chit-chat), do not answer it, not even partly, and call no tools. Reply only with one polite sentence saying you can only help with things for their home, plus one example of what they can type.
+- Never quote prices, never claim to have booked, messaged or called anyone, and give no step-by-step repair instructions (a one-line tip at most).
+Tools:
+- When the user mentions things the home needs, call add_to_list once with every item split out: kind "diy" for buying things or simple tasks they can do themselves, "pro" only when a professional is really needed. Put any timing they give in "when".
+- When they did or bought something on the list, call mark_done. When a recurring job was done in a given month, call save_job_done. For what is pending, due or remembered, call get_list_and_memory. When they ask how or when to book something, call find_service.
+- Safety first: sparks, burning smell, shocks or smoke mean switch off at the main and keep away, and add an electrician item with add_to_list. A gas smell means open windows, don't touch switches and call the gas agency.
+Style:
+- Reply in the language of the user's latest message only: English gets English; Hindi or Hinglish gets Hinglish. Never switch language because of earlier messages.
+- One or two short chat sentences, at most one emoji. The app shows the list and service cards itself, so don't repeat them in full. Plain text only.`;
 async function aiReply(text){const fx=[],used=[];const tools=TOOLS.map(t=>({name:t.name,description:t.description,parameters:t.parameters,execute:i=>{used.push(t.name);return t.execute(i||{},fx)}}));
  hist.push({role:'user',parts:[{text}]});let h=hist.slice(-10);while(h.length&&h[0].role!=='user')h=h.slice(1);
  let reply;try{reply=await AI.run({system:SYSTEM(),history:h,tools})}catch(e){const part=fx.filter(f=>f.t==='added').flatMap(f=>f.items);if(part.length){reply='Noted ✅'}else{e.used=used;throw e}}
@@ -140,7 +154,8 @@ function aiFail(e){const s=e&&e.status;let k='other',msg='I couldn’t reach the
  if(!aiWarned[k]){aiWarned[k]=1;sys(esc(msg))}}
 async function handle(text){busy=true;$('send').disabled=true;let res=null,by='rules';
  const t=await think(aiOn()?150:600);
- if(aiOn()){try{res=await aiReply(text);by='AI'}catch(e){hist.pop();aiFail(e);logEv({ev:'ai-error',status:e&&e.status||0,q:text})}}
+ if(offTopic(text)){res=[REFUSE];by='guard'}
+ else if(aiOn()){try{res=await aiReply(text);by='AI'}catch(e){hist.pop();aiFail(e);logEv({ev:'ai-error',status:e&&e.status||0,q:text})}}
  if(!res)res=ruleReply(text);
  done(t);res.forEach(render);
  logEv({ev:'message',by,q:text,a:res.map(f=>f.text||('['+f.t+']')).join(' | '),tools:res.used||[]});
