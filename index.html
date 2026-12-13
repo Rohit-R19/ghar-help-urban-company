@@ -12,18 +12,64 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<aside class="intro">
- <p class="k">Ghar helper · prototype</p>
+<aside class="guide" id="guide" aria-label="Guide">
+<div class="gw">
+ <p class="k">Ghar helper · working prototype</p>
  <h1>Text it what your home needs. It keeps the list and tells you what to book.</h1>
- <ol>
-  <li>Type everything in one message, like “bathroom tap leaking, buy detergent, sofa cleaning before guests”.</li>
-  <li>Tap a circle to strike off what you did yourself, or say “done detergent”.</li>
-  <li>Tap <b>Book</b> for exactly what to book in the Urban Company app.</li>
-  <li>Say “AC serviced last month” and it reminds you when it’s due.</li>
+ <p class="lede">A home helper you chat with like a contact on your phone. Type your home’s needs in plain words: it writes them on a list, works out which jobs need a professional, and shows exactly what to book in the Urban Company app.</p>
+ <p class="status"><span class="dot" aria-hidden="true"></span><span id="aiNote">Checking whether the AI is available…</span></p>
+ <p class="gbtns"><a class="gb pri" href="#try">Start the 2-minute test</a><button type="button" class="gb" id="resetDemo">Reset the demo</button></p>
+
+ <h2>Why it exists</h2>
+ <p>Urban Company wants more customers to book again within 90 days of a completed booking. In our discovery research (public reviews, corrected for complaint bias), under 5% describe a job going wrong. Most people who don’t come back had a fine experience, but:</p>
+ <ul class="why">
+  <li><b>The app isn’t in mind</b> when the next need appears, so they call whoever is nearest.</li>
+  <li><b>Booking feels like effort:</b> open the app, find the category, pick the options.</li>
+  <li><b>The app is filed under one job,</b> so people forget it covers the rest of the home.</li>
+ </ul>
+
+ <h2>How Ghar helper fixes that</h2>
+ <div class="cards">
+  <div class="gc"><b>💬 One message, no forms</b><p>Dump everything at once. It splits and sorts it for you.</p></div>
+  <div class="gc"><b>📌 Keeps the app in sight</b><p>The list, and reminders when jobs come due, bring people back.</p></div>
+  <div class="gc"><b>🎯 Exactly what to book</b><p>Each pro job gets the right service, what to choose and what to tell them.</p></div>
+  <div class="gc"><b>🙋 Honest, never pushy</b><p>Small jobs go under “you can do these”. It never books for you.</p></div>
+ </div>
+
+ <h2 id="try">Try it: a 2-minute test</h2>
+ <p>Tap <b>Try it</b> to send each message to the chat, or type it yourself. Go in order, since each step builds on the last.</p>
+ <ol class="tries">
+  <li class="try"><span class="tn">1</span><div class="tb"><p class="tt">Put everything in one message</p><p class="tp">Bathroom tap leaking, buy detergent, sofa cleaning before guests on Saturday</p><p class="tl"><b>Look for:</b> three items sorted into 🔧 needs a professional and 🙋 you can do it, with a Book button for each professional job.</p></div><button type="button" class="tgo" data-say="Bathroom tap leaking, buy detergent, sofa cleaning before guests on Saturday">Try it</button></li>
+  <li class="try"><span class="tn">2</span><div class="tb"><p class="tt">Get the exact booking</p><p class="tp">Book the bathroom tap</p><p class="tl"><b>Look for:</b> a service card with which service to pick, what to tell the plumber, how to prepare, and a Remind me button.</p></div><button type="button" class="tgo" data-say="Book the bathroom tap">Try it</button></li>
+  <li class="try"><span class="tn">3</span><div class="tb"><p class="tt">Strike something off</p><p class="tp">done detergent</p><p class="tl"><b>Look for:</b> it’s struck off. You can also tap the circle next to any item on the list.</p></div><button type="button" class="tgo" data-say="done detergent">Try it</button></li>
+  <li class="try"><span class="tn">4</span><div class="tb"><p class="tt">Ask what’s left</p><p class="tp">What’s pending?</p><p class="tl"><b>Look for:</b> the live, tickable list. In the example home, pest control and AC service are on it too, from jobs it was told about earlier.</p></div><button type="button" class="tgo" data-say="What’s pending?">Try it</button></li>
+  <li class="try"><span class="tn">5</span><div class="tb"><p class="tt">Teach it a past job</p><p class="tp">Got the AC serviced in October</p><p class="tl"><b>Look for:</b> it remembers, and says when the next service is due. That’s what brings people back months later.</p></div><button type="button" class="tgo" data-say="Got the AC serviced in October">Try it</button></li>
+  <li class="try"><span class="tn">6</span><div class="tb"><p class="tt">Try Hinglish</p><p class="tp">Kitchen mein cockroach bahut hain aur pankha kharab hai</p><p class="tl"><b>Look for:</b> pest control and an electrician, understood from mixed Hindi and English.</p></div><button type="button" class="tgo" data-say="Kitchen mein cockroach bahut hain aur pankha kharab hai">Try it</button></li>
+  <li class="try"><span class="tn">7</span><div class="tb"><p class="tt">Check it’s honest</p><p class="tp">Should I call someone to change a bulb?</p><p class="tl"><b>Look for:</b> it says this is a do-it-yourself job instead of selling a booking.</p></div><button type="button" class="tgo" data-say="Should I call someone to change a bulb?">Try it</button></li>
+  <li class="try"><span class="tn">8</span><div class="tb"><p class="tt">Check safety</p><p class="tp">Burning smell from the switchboard</p><p class="tl"><b>Look for:</b> safety advice first, then the electrician card.</p></div><button type="button" class="tgo" data-say="Burning smell from the switchboard">Try it</button></li>
  </ol>
- <p id="aiNote">Checking whether the AI is available…</p>
- <p>Testers: the ⋮ menu has “Copy test log” and “Start a fresh home”.</p>
+
+ <h2>Tips for the best results</h2>
+ <ul class="tips">
+  <li>Write the way you’d text a friend. Separate needs with commas or “and”.</li>
+  <li>Add timing when it matters, like “before Saturday” or “before Diwali”.</li>
+  <li>Say when recurring jobs were done (“pest control in September”) and it reminds you when they’re due.</li>
+  <li>Tap the 📌 bar or the list icon to see the full list at any time.</li>
+  <li>To start blank, use ⋮ → Start a fresh home. “Reset the demo” brings back the example home.</li>
+ </ul>
+
+ <h2>For evaluators</h2>
+ <ul class="tips">
+  <li><b>Where the AI is:</b> Google Gemini reads each message and chooses from five tools: add to list, check list and memory, strike off, save a past job, find the service. If the AI is unavailable, keyword rules take over, so the page always works.</li>
+  <li><b>Test log:</b> ⋮ → Copy test log lists every message, whether the AI or the rules answered, and which tools were chosen. That’s how we check the agent picks the right tool.</li>
+  <li><b>What it never does:</b> book a service, message Urban Company or a professional, act on an account, quote prices or scrape any site.</li>
+  <li><b>Privacy:</b> the list stays in this browser. AI messages go to Google Gemini, so don’t type personal details.</li>
+ </ul>
+ <p class="links"><a href="engine/">AI Discovery engine →</a><a href="https://github.com/Rohit-R19/ghar-help-urban-company">Source code on GitHub →</a></p>
+ <p class="fine">Prototype for a product case study. Not affiliated with Urban Company or any messaging app.</p>
+</div>
 </aside>
+<div class="stage">
 
 <main class="app" aria-label="Ghar helper chat">
  <header class="hd">
@@ -36,6 +82,7 @@
  <div class="menu" id="menu" hidden>
   <button data-m="list">Show my list</button>
   <button data-m="mem">What it remembers</button>
+  <button data-m="guide">What to try</button>
   <button data-m="how">How this works</button>
   <button data-m="ai">AI settings</button>
   <button data-m="log">Copy test log</button>
@@ -48,6 +95,7 @@
   <button class="send" id="send" aria-label="Send"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l.1 6.5L15 12 3.5 13.9z" fill="currentColor"/></svg></button>
  </form>
 </main>
+</div>
 
 <dialog id="aiDlg" aria-labelledby="aiDlgTitle"><form method="dialog">
  <h2 id="aiDlgTitle">AI settings</h2>
