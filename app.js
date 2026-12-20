@@ -178,6 +178,7 @@ async function handle(text){busy=true;$('send').disabled=true;let res=null,by='r
  const t=await think(aiOn()?150:600);
  if(offTopic(text)){res=[REFUSE];by='guard'}
  else if(DANGER.test(text)){res=ruleReply(text);by='safety'}
+ else if(SHOULDQ.test(text.toLowerCase().replace(/[’‘]/g,"'").trim())){res=ruleReply(text);by='rules'}
  else if(aiOn()){try{res=await aiReply(text);by='AI'}catch(e){hist.pop();aiFail(e);logEv({ev:'ai-error',status:e&&e.status||0,q:text})}}
  if(!res)res=ruleReply(text);
  done(t);res.forEach(render);
