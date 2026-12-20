@@ -21,13 +21,22 @@ appliance:{name:'Appliance repair (washing machine, fridge, water purifier)',kw:
 salon:{name:'Salon at home, for women or men',kw:/haircut|hair cut|wax|facial|salon|massage|spa|beard|manicure|pedicure|threading/i,choose:'The treatments you want, in one booking',tell:['Any skin sensitivities'],prep:['A well-lit corner and a chair'],when:'2 to 3 days before an event'},
 painting:{name:'Painting and waterproofing',kw:/paint|damp|seepage|waterproof/i,choose:'Inspection first for damp; painting by room or full home',tell:['Which walls, and whether there is damp'],prep:['Move furniture away from walls'],when:'Book the inspection a few weeks ahead'},
 carpentry:{name:'Carpenters',kw:/door|hinge|cupboard|drawer|furniture|wardrobe|carpent|shelf|curtain rod|bed frame/i,choose:'Repair or assembly',tell:['What is broken, with a photo'],prep:[],when:'This week'}};
-const ORDER=['sofa','pest','ac','appliance','plumbing','electrical','salon','painting','carpentry','cleaning'];
+const ORDER=['sofa','pest','appliance','ac','plumbing','electrical','salon','painting','carpentry','cleaning'];
 const DIY=/\bbuy\b|bulb|battery|batteries|groceries|order|pick up|replace bulb|change bulb|refill|water (the )?plants|\bcall\b|\bpay\b|recharge|tissue|soap|detergent|milk|vegetables/i;
 const HOMEWORDS=/\b(home\b|house\b|flat\b|ghar|kitchen|bathroom|bedroom|balcony|room|wall|floor|roof|window|clean|cleaning|repair|fix|broken|kharab|not working|service|servic|book|booking|list|due|pending|remind|schedule|done|maid|guests|install|leak)/i;
 const isHome=t=>HOMEWORDS.test(t)||DIY.test(t)||ORDER.some(k=>S[k].kw.test(t));
 const OFF=/(^\s*(explain|define|what is|what are|what was|who is|who was|who are|when did|when was|where is|why (do|does|is|are|did)|how (does|do|did|is|are|can|to)|tell me|write|solve|calculate|translate|summari[sz]e|can you (write|explain|tell|solve|code|help me with))\b)|\b(poem|essay|joke|story|homework|assignment|coding|python|javascript|recipe|capital of|president|prime minister|cricket|football|ipl|movie|film|song|lyrics|stock|share market|bitcoin|crypto|weather|news|principle|theorem|equation|formula|physics|chemistry|biology|maths?|history|politics|election|chatgpt|gemini|meaning of)\b/i;
 const HELPQ=/how (does|do) (this|it|you) work|what can you do|^\s*help\s*$/i;
 const offTopic=t=>{t=t.replace(/[’‘]/g,"'");return !HELPQ.test(t)&&OFF.test(t)&&!isHome(t)};
+// Language of a message: romanised Hindi (Hinglish) or Devanagari counts as 'hi', everything else 'en'.
+const HIW=/\b(hai|hain|mein|ka|ki|ke|ko|nahi|nahin|aur|kar|karo|karna|kardo|bahut|kya|ho|raha|rahi|rahe|abhi|kal|chahiye|dena|lena|wala|wali|bhi|toh|mera|meri|mere|mujhe|liya|diya|gaya|gayi|awaaz|kharab|safai|pankha|jaldi|thoda|yeh|woh|aap|apne|sakte|zaroorat)\b/gi;
+const lang=t=>/[\u0900-\u097F]/.test(t)||new Set((String(t).toLowerCase().match(HIW)||[])).size>=2?'hi':'en';
+// Messages that must never wait on the AI: the safety rules answer them directly.
+const DANGER=/gas (smell|leak)|smell of gas|burning smell|spark|shock|smoke/i;
+// "Should I book someone for X?" questions, answered by the rules so X always lands on the list.
+const SHOULDQ=/^(should i|do i need to|do i need|is it worth)\s+(book|call|get|hire)?\s*(someone|a pro|a professional|an? \w+)?\s*(to|for)?\s*(.+?)\??$/;
+// A reply that says the list changed.
+const CLAIM=/\b(add|added|adding|noted|struck|removed|list (me|mein)|daal|hata)\b|kar (diya|diye|liya|di)\b/i;
 const REFUSE={t:'text',text:'Sorry, I can only help with things for your home 🏠 Tell me what needs doing, like “fan not working” or “deep clean before guests”, and I’ll add it to your list.',buttons:[{label:'Try an example',send:'Bathroom tap leaking, buy detergent, sofa cleaning before guests on Saturday'}]};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const KEY='ghar-v3',LKEY='ghar-log-v3';
@@ -105,7 +114,7 @@ function ruleReply(text){text=text.replace(/[’‘]/g,"'");const t=text.toLower
  if(lm){const key=ORDER.find(k=>S[k].kw.test(t)&&S[k].due);if(key){let d;if(lm[2]==='last month')d=new Date(today.getFullYear(),today.getMonth()-1,15);else if(lm[2]==='this month')d=new Date(today);else{const m=MONTHS[lm[3]];let y=today.getFullYear();if(m>today.getMonth())y--;d=new Date(y,m,15)}remember(key,ym(d));save();logEv({ev:'remember',service:key,month:ym(d)});const nx=new Date(d);nx.setMonth(nx.getMonth()+S[key].due);return[{t:'text',text:`Noted 🗓️ ${S[key].dn}, ${fM(d)}. Next one is ${dueTxt(nx).replace('due ','due around ')}; I’ll put it on your list then.`}]}}
  const dm=t.match(/^(done|did|bought|finished|fixed|completed|cleared|strike off|tick off)\s+(.+)|^(.+?)\s+(is |are )?(done|bought|fixed|sorted)$/);
  if(dm){const q=dm[2]||dm[3];const x=findItem(q);if(x){x.status='done';if(x.key&&S[x.key].due)remember(x.key,ym(today),false);save();logEv({ev:'done-by-text',item:x.text});return[{t:'text',text:`Struck off ✅ ${x.text}`,buttons:[SHOW]}]}return[{t:'text',text:`I couldn’t find “${q}” on your list.`,buttons:[SHOW]}]}
- const sq=t.match(/^(should i|do i need to|do i need|is it worth)\s+(book|call|get|hire)?\s*(someone|a pro|a professional|an? \w+)?\s*(to|for)?\s*(.+?)\??$/);
+ const sq=t.match(SHOULDQ);
  if(sq){const q=sq[5],c=classify(q);if(c.kind==='diy'){addItems([{text:q,kind:'diy'}],'rules');return[{t:'text',text:`No need to book anyone for that 🙋 It’s a quick one you can do yourself, so I’ve put it under “you can do these”.`,buttons:[SHOW]}]}const a=addItems([{text:q,...c}],'rules')[0]||findItem(q);return[{t:'text',text:`Yes, that one is worth a professional. Here’s what to book:`},...(a?[{t:'card',item:a}]:[])]}
  const rm=t.match(/^(remove|delete)\s+(.+)/);
  if(rm){const x=findItem(rm[2],true);if(x){H.list=H.list.filter(i=>i!==x);save();logEv({ev:'remove',item:x.text});return[{t:'text',text:`Removed 🗑️ ${x.text}`}]}return[{t:'text',text:`I couldn’t find “${rm[2]}” on your list.`}]}
@@ -118,14 +127,17 @@ function ruleReply(text){text=text.replace(/[’‘]/g,"'");const t=text.toLower
  const np=added.filter(x=>x.kind==='pro').length;return[{t:'added',text:`Noted ✅ Added ${added.length===1?'it':added.length} to your list`+(np&&np<added.length?`: ${np} for a professional, ${added.length-np} you can do yourself.`:'.'),items:added}]}
 
 /* AI mode */
+// The built-in catalogue overrules the AI when it files a known repair (fridge, geyser, fan…) as do-it-yourself,
+// and fills in the service when the AI says "pro" without a valid one.
+function fixKind(a){const c=classify(String(a&&a.text||''));if(c.kind==='pro'&&(a.kind!=='pro'||!S[a.key]))return{...a,kind:'pro',key:c.key};return a}
 const TOOLS=[
-{name:'add_to_list',description:'Adds one or more things the household needs to its home list. Split the message into separate items. For each, set kind "pro" with the matching service when a professional is needed, or kind "diy" for things they can buy or do themselves. Call it whenever the user mentions needs, chores or problems at home.',parameters:{type:'object',properties:{items:{type:'array',items:{type:'object',properties:{text:{type:'string',description:'Short item in the user’s words'},kind:{type:'string',enum:['pro','diy']},key:{type:'string',enum:Object.keys(S)},when:{type:'string',description:'Optional timing, e.g. before Sunday'}},required:['text','kind']}}},required:['items']},execute:(i,fx)=>{const a=addItems(Array.isArray(i.items)?i.items:[],'AI');if(a.length)fx.push({t:'added',items:a});return{added:a.map(x=>({text:x.text,needs:x.kind==='pro'?S[x.key].name:'yourself'}))}}},
+{name:'add_to_list',description:'Adds one or more things the household needs to its home list. Split the message into separate items. For each, set kind "pro" with the matching service when a professional is needed, or kind "diy" for things they can buy or do themselves. Call it whenever the user mentions needs, chores or problems at home.',parameters:{type:'object',properties:{items:{type:'array',items:{type:'object',properties:{text:{type:'string',description:'Short item in the user’s words'},kind:{type:'string',enum:['pro','diy']},key:{type:'string',enum:Object.keys(S)},when:{type:'string',description:'Optional timing, e.g. before Sunday'}},required:['text','kind']}}},required:['items']},execute:(i,fx)=>{const a=addItems((Array.isArray(i.items)?i.items:[]).map(fixKind),'AI');if(a.length)fx.push({t:'added',items:a});return{added:a.map(x=>({text:x.text,needs:x.kind==='pro'?S[x.key].name:'yourself'}))}}},
 {name:'get_list_and_memory',description:'Returns the open, booked and done items on the home list, the jobs the household said were done and when, and what is due soon. Call it for questions about what is pending, due or remembered.',execute:()=>({today:today.toDateString(),open:H.list.filter(x=>x.status==='open').map(x=>({text:x.text,needs:x.kind==='pro'?S[x.key].name:'yourself'})),booked:H.list.filter(x=>x.status==='booked').map(x=>x.text),done:H.list.filter(x=>x.status==='done').map(x=>x.text),remembered:H.items.map(i=>i.label+' '+i.month),due_soon:dueList().map(d=>(S[d.job].dn||d.label)+' '+dueTxt(d.due))})},
-{name:'mark_done',description:'Strikes an item off the home list when the user says they did it, bought it or it is sorted.',parameters:{type:'object',properties:{text:{type:'string',description:'The item in the user’s words'}},required:['text']},execute:i=>{const x=findItem(String(i.text||''));if(!x)return{error:'not on the list'};x.status='done';if(x.key&&S[x.key].due)remember(x.key,ym(today),false);save();return{struck_off:x.text}}},
-{name:'save_job_done',description:'Records that a recurring home job (AC service, pest control, deep clean, water purifier service) was done in a month, so it comes back on the list when due.',parameters:{type:'object',properties:{key:{type:'string',enum:Object.keys(S)},month:{type:'string',description:'YYYY-MM'}},required:['key','month']},execute:i=>{if(!S[i.key]||!/^\d{4}-\d{2}$/.test(i.month||''))return{error:'need key and YYYY-MM'};remember(i.key,i.month);save();return{saved:true}}},
+{name:'mark_done',description:'Strikes an item off the home list when the user says they did it, bought it or it is sorted.',parameters:{type:'object',properties:{text:{type:'string',description:'The item in the user’s words'}},required:['text']},execute:(i,fx)=>{const x=findItem(String(i.text||''));if(!x)return{error:'not on the list'};x.status='done';if(x.key&&S[x.key].due)remember(x.key,ym(today),false);save();fx.push({t:'say',text:`Struck off ✅ ${x.text}`});return{struck_off:x.text}}},
+{name:'save_job_done',description:'Records that a recurring home job (AC service, pest control, deep clean, water purifier service) was done in a month, so it comes back on the list when due.',parameters:{type:'object',properties:{key:{type:'string',enum:Object.keys(S)},month:{type:'string',description:'YYYY-MM'}},required:['key','month']},execute:(i,fx)=>{if(!S[i.key]||!/^\d{4}-\d{2}$/.test(i.month||''))return{error:'need key and YYYY-MM'};remember(i.key,i.month);save();fx.push({t:'say',text:`Noted 🗓️ ${S[i.key].dn||S[i.key].name}, ${fM(pYM(i.month))}. I’ll put it back on your list when it’s due.`});return{saved:true}}},
 {name:'find_service',description:'Returns the Urban Company service for a kind of need: what to choose, what to tell the professional, how to prepare, when to book. Call it when the user asks how to get something done or booked.',parameters:{type:'object',properties:{key:{type:'string',enum:Object.keys(S)}},required:['key']},execute:(i,fx)=>{const s=S[i.key];if(!s)return{error:'unknown'};const x=H.list.find(z=>z.status==='open'&&z.key===i.key)||{id:null,text:s.dn||s.name,kind:'pro',key:i.key};fx.push({t:'card',item:x});return{service:s.name,choose:s.choose,tell:s.tell,prepare:s.prep,when:s.when}}}];
 const LBL={add_to_list:'add_to_list',get_list_and_memory:'get_list_and_memory',mark_done:'mark_done',save_job_done:'save_job_done',find_service:'find_service'};
-const SYSTEM=()=>`You are Ghar helper, the home-task assistant inside an Indian household's chat. Today is ${today.toDateString()}.
+const SYSTEM=(lg)=>`You are Ghar helper, the home-task assistant inside an Indian household's chat. Today is ${today.toDateString()}.
 Your only job: note down what the home needs, keep that list up to date, remember when recurring jobs were done, say what is due, and help the household decide what to book in the Urban Company app and when.
 Scope (strict):
 - Only respond to messages about this household's home tasks, its list, past jobs, what is due, or booking and scheduling home services. A short greeting or thanks gets one friendly line.
@@ -136,16 +148,26 @@ Tools:
 - When they did or bought something on the list, call mark_done. When a recurring job was done in a given month, call save_job_done. For what is pending, due or remembered, call get_list_and_memory. When they ask how or when to book something, call find_service.
 - Safety first: sparks, burning smell, shocks or smoke mean switch off at the main and keep away, and add an electrician item with add_to_list. A gas smell means open windows, don't touch switches and call the gas agency.
 Style:
-- Reply in the language of the user's latest message only: English gets English; Hindi or Hinglish gets Hinglish. Never switch language because of earlier messages.
+- The user's latest message is in ${lg==='hi'?'Hinglish':'English'}. Reply only in ${lg==='hi'?'Hinglish (romanised Hindi mixed with English)':'English, with no Hindi words'}, whatever language earlier messages used.
+- Never say you added, removed or struck off anything unless you called the tool that does it in this turn.
 - One or two short chat sentences, at most one emoji. The app shows the list and service cards itself, so don't repeat them in full. Plain text only.`;
 async function aiReply(text){const fx=[],used=[];const tools=TOOLS.map(t=>({name:t.name,description:t.description,parameters:t.parameters,execute:i=>{used.push(t.name);return t.execute(i||{},fx)}}));
+ const lg=lang(text);
  hist.push({role:'user',parts:[{text}]});let h=hist.slice(-10);while(h.length&&h[0].role!=='user')h=h.slice(1);
- let reply;try{reply=await AI.run({system:SYSTEM(),history:h,tools})}catch(e){const part=fx.filter(f=>f.t==='added').flatMap(f=>f.items);if(part.length){reply='Noted ✅'}else{e.used=used;throw e}}
- reply=reply||'Done 👍';hist.push({role:'model',parts:[{text:reply}]});
- const added=fx.filter(f=>f.t==='added').flatMap(f=>f.items),res=[];
+ let reply;try{reply=await AI.run({system:SYSTEM(lg),history:h,tools})}catch(e){const part=fx.filter(f=>f.t==='added').flatMap(f=>f.items);if(part.length){reply='Noted ✅'}else{e.used=used;throw e}}
+ reply=reply||'';
+ // The AI changed nothing but either claimed it did, or skipped a "should I book…" question: the rules handle it, so the list always matches the reply.
+ if(!used.length&&isHome(text)&&(CLAIM.test(reply)||SHOULDQ.test(text.toLowerCase().replace(/[’‘]/g,"'").trim()))){
+  const r=ruleReply(text);r.used=['none, rules answered'];hist.push({role:'model',parts:[{text:r.map(f=>f.text||'').join(' ').trim()||'Noted.'}]});return r}
+ const added=fx.filter(f=>f.t==='added').flatMap(f=>f.items),said=fx.filter(f=>f.t==='say').map(f=>f.text);
+ // Wrong language (Hinglish to an English message) or an empty reply: say what actually happened, in plain English.
+ if(!reply||(lg==='en'&&lang(reply)==='hi'))reply=added.length?`Noted ✅ Added ${added.length===1?'it':added.length} to your list.`:said.length?said.join(' '):fx.some(f=>f.t==='card')?'Here’s what to book:':used.includes('get_list_and_memory')?'Here’s where things stand:':'Done 👍';
+ hist.push({role:'model',parts:[{text:reply}]});
+ const res=[];
  res.push(added.length?{t:'added',text:reply,items:added}:{t:'text',text:reply});
  fx.filter(f=>f.t==='card').slice(0,1).forEach(f=>res.push(f));
- if(!added.length&&/list|pending|due|left/i.test(text))res.push({t:'list'});
+ if(/\b(remember|memory|past jobs)\b/i.test(text))res.push({t:'mem'});
+ else if(!added.length&&/list|pending|due|left/i.test(text))res.push({t:'list'});
  res.used=used;return res}
 function aiFail(e){const s=e&&e.status;let k='other',msg='I couldn’t reach the AI just now, so simple keyword rules answered this one.';
  if(s===429){k='limit';aiPauseUntil=Date.now()+60000;msg='The AI has hit its free usage limit for the moment, so simple keyword rules are answering for a minute.'}
@@ -155,6 +177,7 @@ function aiFail(e){const s=e&&e.status;let k='other',msg='I couldn’t reach the
 async function handle(text){busy=true;$('send').disabled=true;let res=null,by='rules';
  const t=await think(aiOn()?150:600);
  if(offTopic(text)){res=[REFUSE];by='guard'}
+ else if(DANGER.test(text)){res=ruleReply(text);by='safety'}
  else if(aiOn()){try{res=await aiReply(text);by='AI'}catch(e){hist.pop();aiFail(e);logEv({ev:'ai-error',status:e&&e.status||0,q:text})}}
  if(!res)res=ruleReply(text);
  done(t);res.forEach(render);
