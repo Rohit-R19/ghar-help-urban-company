@@ -6,7 +6,7 @@ Ghar helper is a prototype home helper you chat with like a contact on a messagi
 
 It was built as the MVP for a product case study on raising 90-day repeat bookings: after a good job, the app isn't in mind when the next need comes up, and booking feels like effort. Ghar helper keeps the app in sight and makes the next booking one tap away.
 
-**Live links** (replace once GitHub Pages is on):
+**Live links:**
 - MVP, Ghar helper: https://rohit-r19.github.io/ghar-help-urban-company/
 - AI Discovery engine: https://rohit-r19.github.io/ghar-help-urban-company/engine/
 
@@ -41,7 +41,12 @@ The menu (⋮) has **What to try**, **How this works**, **AI settings**, **Copy 
   - `mark_done`: strike an item off
   - `save_job_done`: remember when a recurring job was done
   - `find_service`: look up the service card for a kind of job
-- **Stays on task.** It only notes home tasks, keeps the list and helps decide what to book and when. Obvious off-topic messages (general knowledge, homework, jokes, weather, sport) are refused by a check in `app.js` before any AI call; Gemini's instructions refuse anything else that isn't a home task. Replies match the language of the latest message.
+- **Stays on task.** It only notes home tasks, keeps the list and helps decide what to book and when. Obvious off-topic messages (general knowledge, homework, jokes, weather, sport) are refused by a check in `app.js` before any AI call; Gemini's instructions refuse anything else that isn't a home task.
+- **Checks on the AI.** The code never takes the AI's word for what happened:
+  - Safety messages (burning smell, sparks, shock, smoke, gas) and "should I book someone for…" questions skip the AI and get a fixed answer from the rules.
+  - Each message's language (English or Hinglish) is detected in code and given to Gemini. If an English message still gets a Hinglish reply, the app replaces it with a plain English line saying what changed.
+  - If Gemini files a known repair (fridge, geyser, fan) as something to do yourself, the built-in service list corrects it.
+  - If Gemini says it changed the list without calling a tool, the keyword rules handle the message instead, so the reply always matches the list.
 - **No backend database.** The list, memory and test log are stored in the visitor's own browser (`localStorage`). Nothing is shared between visitors.
 - **Service details** come from a small built-in catalogue in `app.js` (the `S` object), written from Urban Company's public service names. No prices, no scraping.
 
